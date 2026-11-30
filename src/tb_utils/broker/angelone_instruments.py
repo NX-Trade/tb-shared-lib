@@ -238,20 +238,20 @@ def _lookup_redis(clean: str, redis_client: Optional[Any]) -> Optional[AngelOneC
 
 
 def _lookup_db(clean: str, db: Optional[Session]) -> Optional[AngelOneContract]:
-    """Equity/index fallback via ``Instrument.angelone_token`` — F&O isn't in this table."""
+    """Equity/index fallback via ``Instrument.angelone_symbol`` — F&O isn't in this table."""
     if db is None:
         return None
     try:
         row = (
-            db.query(Instrument.angelone_token, Instrument.symbol)
+            db.query(Instrument.angelone_symbol, Instrument.symbol)
             .filter(func.upper(Instrument.symbol) == clean.replace("-EQ", ""))
             .first()
         )
-        if row and row.angelone_token:
+        if row and row.angelone_symbol:
             return AngelOneContract(
                 exchange="NSE",
                 tradingsymbol=f"{row.symbol.upper()}-EQ",
-                symboltoken=row.angelone_token,
+                symboltoken=row.angelone_symbol,
             )
     except Exception:
         logger.warning("DB lookup failed for Angel One instrument %s", clean)
