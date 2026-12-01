@@ -382,3 +382,20 @@ def estimate_margin(
         vol_scan_points=vol_scan_points(sigma, params),
         worst_scenario=worst,
     )
+
+
+DEFAULT_NAKED_SHORT_MARGIN_PCT = 0.20
+
+
+def estimate_peak_entry_margin(
+    net_debit: float,
+    short_legs: Sequence[tuple[float, int]],
+    naked_short_pct: float = DEFAULT_NAKED_SHORT_MARGIN_PCT,
+) -> float:
+    """Sequential cash needed before spread netting: positive debit plus naked-short leg margin.
+
+    ``short_legs`` is a sequence of ``(strike_price, quantity_in_shares)`` pairs for each SELL leg.
+    """
+    debit = max(float(net_debit), 0.0)
+    short_margin = sum(float(strike) * int(qty) * naked_short_pct for strike, qty in short_legs)
+    return round(debit + short_margin, 2)
