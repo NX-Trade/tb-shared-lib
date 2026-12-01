@@ -65,7 +65,6 @@ class TradingSignalResponse(TradingSignalCreate):
     created_at: datetime
     symbol: Optional[str] = None
     margin_required_approx: Optional[float] = None
-    peak_margin_required: Optional[float] = None
     pop: Optional[float] = None
 
 
@@ -219,7 +218,6 @@ class OptionStrategyCreate(BaseSchema):
     underlying_target_price: Optional[float] = None
     underlying_stop_loss: Optional[float] = None
     margin_required_approx: Optional[float] = None
-    peak_margin_required: Optional[float] = None
     status: str = "ACTIVE"
     metadata_: Optional[dict[str, Any]] = Field(default=None, serialization_alias="metadata")
     legs: list[OptionStrategyLegCreate] = []

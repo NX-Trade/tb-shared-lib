@@ -53,13 +53,14 @@ def test_the_row_carries_the_spreads_identity_and_economics(debit):
     expected_peak = round(
         abs(debit.net_premium) + short_leg.strike * short_leg.lots * debit.lot_size * 0.20, 2
     )
-    assert row.peak_margin_required == expected_peak
+    assert row.margin_required_approx == expected_peak
 
 
-def test_the_row_accepts_explicit_hedged_and_peak_margin(debit):
-    row = strategy_of(debit, margin_required_approx=25_400.0, peak_margin_required=109_397.89)
-    assert row.margin_required_approx == 25_400.0
-    assert row.peak_margin_required == 109_397.89
+def test_the_row_uses_higher_of_span_and_peak_entry_margin(debit):
+    row = strategy_of(debit, margin_required_approx=25_400.0)
+    assert row.margin_required_approx >= 25_400.0
+    huge = strategy_of(debit, margin_required_approx=999_999.0)
+    assert huge.margin_required_approx == 999_999.0
 
 
 def test_the_row_links_back_to_the_signal_that_caused_it(debit):

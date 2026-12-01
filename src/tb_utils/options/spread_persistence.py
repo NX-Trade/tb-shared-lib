@@ -88,7 +88,6 @@ def strategy_from_spread(  # pylint: disable=too-many-arguments
     source: str = SOURCE_STC,
     capture_pct: float = DEFAULT_CAPTURE_PCT,
     margin_required_approx: Optional[float] = None,
-    peak_margin_required: Optional[float] = None,
     metadata: Optional[dict[str, Any]] = None,
 ) -> OptionStrategySignal:
     """An unsaved strategy for ``spread``, linked to the signal that caused it."""
@@ -104,17 +103,18 @@ def strategy_from_spread(  # pylint: disable=too-many-arguments
         "delta_miss": spread.delta_miss,
     }
     meta["exit"] = {"capture_pct": capture_pct, "stop_loss_amount": stop_loss_amount(spread)}
-    peak_margin = (
-        float(peak_margin_required)
-        if peak_margin_required is not None
-        else estimate_peak_entry_margin(
-            max(-spread.net_premium, 0.0),
-            [
-                (leg.strike, leg.lots * spread.lot_size)
-                for leg in spread.legs
-                if leg.action == rules.SELL
-            ],
-        )
+    peak_margin = estimate_peak_entry_margin(
+        max(-spread.net_premium, 0.0),
+        [
+            (leg.strike, leg.lots * spread.lot_size)
+            for leg in spread.legs
+            if leg.action == rules.SELL
+        ],
+    )
+    resolved_margin = (
+        max(float(margin_required_approx), peak_margin)
+        if margin_required_approx is not None
+        else peak_margin
     )
     return OptionStrategySignal(
         signal_id=signal_id,
@@ -133,10 +133,7 @@ def strategy_from_spread(  # pylint: disable=too-many-arguments
         underlying_entry_price=entry_price,
         underlying_target_price=None,  # STC exits dynamically; it never carries a target
         underlying_stop_loss=stop_loss,
-        margin_required_approx=(
-            None if margin_required_approx is None else float(margin_required_approx)
-        ),
-        peak_margin_required=peak_margin,
+        margin_required_approx=resolved_margin,
         status="ACTIVE",
         name=f"{spread.underlying} {structure.replace('_', ' ')} · {source}",
         source=source,

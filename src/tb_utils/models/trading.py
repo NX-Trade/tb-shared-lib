@@ -418,7 +418,6 @@ class OptionStrategySignal(Base, PostgresUpsertMixin):
     underlying_target_price = Column(Numeric(14, 4), nullable=True)
     underlying_stop_loss = Column(Numeric(14, 4), nullable=True)
     margin_required_approx = Column(Numeric(12, 2), nullable=True)
-    peak_margin_required = Column(Numeric(12, 2), nullable=True)
     status = Column(
         String(20), nullable=False, default="ACTIVE"
     )  # ACTIVE, EXECUTED, EXPIRED, CLOSED
