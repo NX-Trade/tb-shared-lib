@@ -36,6 +36,19 @@ def bid_ask_limit(mid: float, tick: float, policy: SpreadPolicy) -> float:
     return max(policy.max_bid_ask_pct * mid, policy.bid_ask_floor_ticks * tick)
 
 
+def check_strike_eligibility(quote: Quote, spot: float, policy: SpreadPolicy) -> Optional[Rejection]:
+    """Enforce clean integer strikes and strictly OTM legs (no ATM or ITM strikes)."""
+    subject = _subject(quote)
+    if policy.require_integer_strikes and abs(quote.strike - round(quote.strike)) > 1e-6:
+        return Rejection("DECIMAL_STRIKE", f"strike {quote.strike:g} is not a whole integer", subject)
+    if policy.otm_only:
+        if quote.option_type == "CE" and quote.strike <= spot:
+            return Rejection("NOT_OTM", f"CE {quote.strike:g} is not strictly above spot {spot:g}", subject)
+        if quote.option_type == "PE" and quote.strike >= spot:
+            return Rejection("NOT_OTM", f"PE {quote.strike:g} is not strictly below spot {spot:g}", subject)
+    return None
+
+
 def check_leg_liquidity(quote: Quote, policy: SpreadPolicy) -> Optional[Rejection]:
     """A leg must be two-sided, have an IV, and clear the OI, volume and bid-ask spread floors."""
     subject = _subject(quote)
@@ -56,11 +69,19 @@ def check_leg_liquidity(quote: Quote, policy: SpreadPolicy) -> Optional[Rejectio
     return None
 
 
-def check_reward_risk(reward_risk: float, regime: str, policy: SpreadPolicy) -> Optional[Rejection]:
-    """Debit spreads: the payoff must be at least the regime's minimum multiple of the risk."""
-    floor = (
-        policy.transitional_min_reward_risk if regime == TRANSITIONAL else policy.min_reward_risk
-    )
+def check_reward_risk(
+    reward_risk: float,
+    regime: str,
+    policy: SpreadPolicy,
+    min_override: Optional[float] = None,
+) -> Optional[Rejection]:
+    """Debit/ratio spreads: the payoff must be at least the minimum multiple of the risk."""
+    if min_override is not None:
+        floor = min_override
+    else:
+        floor = (
+            policy.transitional_min_reward_risk if regime == TRANSITIONAL else policy.min_reward_risk
+        )
     if reward_risk < floor - 1e-9:
         return Rejection("LOW_REWARD_RISK", f"reward:risk {reward_risk:.2f} < {floor:g}")
     return None

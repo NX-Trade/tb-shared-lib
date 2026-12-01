@@ -47,6 +47,7 @@ class CandidateFacts:
     width: float
     reward_risk: float
     pop: float
+    min_reward_risk: Optional[float] = None
 
 
 CandidateRule = Callable[[CandidateFacts, SpreadPolicy], Optional[Rejection]]
@@ -76,7 +77,7 @@ class StructureSpec:
 
 
 def _reward_risk_rule(facts: CandidateFacts, policy: SpreadPolicy) -> Optional[Rejection]:
-    return check_reward_risk(facts.reward_risk, facts.regime, policy)
+    return check_reward_risk(facts.reward_risk, facts.regime, policy, min_override=facts.min_reward_risk)
 
 
 def _credit_rule(facts: CandidateFacts, policy: SpreadPolicy) -> Optional[Rejection]:
@@ -91,15 +92,24 @@ def _pop_rule(family: str) -> CandidateRule:
     return lambda facts, policy: check_pop(facts.pop, family, policy)
 
 
+def strike_step_tier(spread: Spread, steps: tuple[int, ...] = (100, 50, 10, 5)) -> int:
+    """Rank spreads by the largest clean round-number multiple shared by all legs (100 > 50 > 10 > 5)."""
+    strikes = [leg.strike for leg in spread.legs]
+    for idx, step in enumerate(steps):
+        if all(abs(k - round(k / step) * step) < 1e-6 for k in strikes):
+            return idx
+    return len(steps)
+
+
 def _least_risk_first(spread: Spread) -> tuple:
-    """In-band candidates first, then the spec's objective: least rupee risk."""
-    return (spread.delta_miss > 0, spread.max_loss, -spread.pop, spread.delta_miss)
+    """In-band candidates first, then cleanest strike multiple, then least rupee risk."""
+    return (spread.delta_miss > 0, strike_step_tier(spread), spread.max_loss, -spread.pop, spread.delta_miss)
 
 
 def _richest_credit_first(spread: Spread) -> tuple:
-    """In-band candidates first, then the spec's objective: the richest credit for the width."""
+    """In-band candidates first, then richest credit, then cleanest strike multiple."""
     credit_yield = spread.net_premium / (spread.width * spread.lot_size)
-    return (spread.delta_miss > 0, -credit_yield, spread.max_loss, spread.delta_miss)
+    return (spread.delta_miss > 0, -credit_yield, strike_step_tier(spread), spread.max_loss, spread.delta_miss)
 
 
 # ── The four verticals ───────────────────────────────────────────────────────
@@ -126,9 +136,59 @@ def _vertical(
     )
 
 
-# The only structures the system may open on its own. Anything else (credit spreads,
-# butterflies, ...) is something a person builds by hand in the strategy builder.
-AUTOMATIC_STRUCTURES = ("bull_call_spread", "bear_put_spread")
+# The only structures the system may open on its own: 2-leg debit verticals (VIX >= 16)
+# and 3-leg 1:2:1 ratio butterflies (VIX < 16).
+AUTOMATIC_STRUCTURES = (
+    "bull_call_spread",
+    "bear_put_spread",
+    "bull_call_ratio_121",
+    "bear_put_ratio_121",
+)
+
+
+def _ratio_121(
+    key: str,
+    option_type: str,
+    near_wing: Band,
+    far_wing: Band,
+    short_body: Band,
+    bullish: bool,
+) -> StructureSpec:
+    """Defined-risk 3-leg 1:2:1 ratio spread (BUY 1x near wing, BUY 1x far wing, SELL 2x middle)."""
+    return StructureSpec(
+        key=key,
+        family=DEBIT,
+        legs=(
+            LegSpec(BUY, option_type, near_wing, lots=1),
+            LegSpec(BUY, option_type, far_wing, lots=1),
+            LegSpec(SELL, option_type, short_body, lots=2),
+        ),
+        # legs order is [near_wing K1, far_wing K3, short_body K2]
+        strike_order=(lambda k: k[0] < k[2] < k[1]) if bullish else (lambda k: k[0] > k[2] > k[1]),
+        rules=(_reward_risk_rule,),
+        rank=_least_risk_first,
+    )
+
+
+def choose_vix_spread(
+    action: str,
+    regime: str,
+    policy: SpreadPolicy,
+    india_vix: Optional[float] = None,
+) -> StructureSpec:
+    """Select 2-leg debit vertical (VIX >= 16) or 3-leg 1:2:1 ratio spread (VIX < 16)."""
+    del regime
+    bullish = action == BUY
+    if india_vix is not None and india_vix < policy.vix_high_threshold:
+        return _ratio_121(
+            "bull_call_ratio_121" if bullish else "bear_put_ratio_121",
+            "CE" if bullish else "PE",
+            policy.debit_long_delta,
+            policy.ratio_long_wing_delta,
+            policy.ratio_short_body_delta,
+            bullish=bullish,
+        )
+    return choose_debit_vertical(action, "", policy)
 
 
 def choose_debit_vertical(action: str, regime: str, policy: SpreadPolicy) -> StructureSpec:
