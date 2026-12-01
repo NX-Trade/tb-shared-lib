@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 # internal
 from tb_utils.models import TradingSignal
 from tb_utils.models.signal import SignalCandidate
-from tb_utils.time import sql_ist_day_range
+from tb_utils.time import IST, now_ist, sql_ist_day_range
 from tb_utils.utils import get_instrument_map, resolve_instrument_id
 from tb_utils.utils.enums import InstrumentTypeEnum, SignalActionEnum, StrategyClusterEnum
 
@@ -171,6 +171,12 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
         elif isinstance(cluster_val, str):
             cluster_val = cluster_val.upper()
 
+        created_ts = (
+            dt.datetime.combine(as_of, dt.time(15, 45), tzinfo=IST)
+            if as_of < now_ist().date()
+            else None
+        )
+
         record = TradingSignal(
             instrument_id=inst_id,
             strategy_name=strategy_name,
@@ -193,6 +199,7 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
                 **s.get("metadata", {}),
             },
             is_executed=False,
+            **({"created_at": created_ts} if created_ts is not None else {}),
         )
         db.add(record)
         existing_keys.add(key)
