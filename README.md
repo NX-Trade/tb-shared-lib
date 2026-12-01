@@ -19,7 +19,7 @@ A shared Python library for NX-Trade. Provides SQLAlchemy ORM models, Pydantic s
 | `trading_signal` | `TradingSignal` | `signal_id`, `instrument_id`, `strategy_name`, `strategy_type`, `action` (`BUY`/`SELL`/`EXIT`), `timeframe`, `entry_price`, `confidence`, `indicators` (JSON), `metadata` (JSON) |
 | `trading_order` | `TradingOrder` | `order_id`, `instrument_id`, `broker_id`, `symbol`, `side` (`BUY`/`SELL`), `order_type`, `status` (`PENDING`/`FILLED`/`REJECTED`/`CANCELLED`), `product` (`D`/`I`) |
 | `position` | `Position` | `position_id`, `instrument_id`, `broker_id`, `net_quantity`, `average_price`, `unrealized_pnl`, `realized_pnl` |
-| `instrument` | `Instrument` | `symbol`, `isin`, `ib_symbol`, `company_name` (**not `name`**), `sector`, `is_fno`, `is_index`, `is_nifty_50`, `is_nifty_100`, `is_nifty_500` |
+| `instrument` | `Instrument` | `symbol`, `isin`, `upstox_symbol`, `angelone_symbol`, `company_name` (**not `name`**), `sector`, `is_fno`, `is_index`, `is_nifty_50`, `is_nifty_next50`, `is_nifty_100`, `is_nifty_500`, `is_mid_cap`, `is_small_cap` |
 | `delivery_data` | `DeliveryData` | `timestamp` (**date column is `timestamp`, not `trade_date`**), `symbol`, `traded_qty`, `deliverable_qty`, `delivery_pct` |
 | `bulk_deals` | `BulkDeals` | `date`, `symbol`, `client_name`, `buy_sell`, `quantity_traded`, `trade_price` |
 | `block_deals` | `BlockDeals` | `date`, `symbol`, `client_name`, `buy_sell`, `quantity_traded`, `trade_price` |
@@ -36,6 +36,7 @@ A shared Python library for NX-Trade. Provides SQLAlchemy ORM models, Pydantic s
 ```text
 src/tb_utils/
 ├── __init__.py           # Public API surface
+├── alpha/                # Shared 5m intraday confluence (EMA5/13/21, RSI14, EFI13/5, VWAP Z-score) & 1m→5m Redis/Upstox loader
 ├── config/
 │   ├── database.py       # DatabaseConfig (pydantic-settings)
 │   └── db_session.py     # SQLAlchemy engine + session factory
@@ -47,9 +48,10 @@ src/tb_utils/
 │   ├── historical_data.py# HistoricalEquityData, HistoricalIndexData, OptionChain
 │   ├── instrument.py     # Instrument, NseIndex, IndexConstituent
 │   ├── market_data.py    # FiiDii, ParticipantOi, News
-│   └── trading.py        # TradingSignal, TradingOrder, Position
+│   └── trading.py        # TradingSignal, OptionStrategySignal, TradingOrder, Position
 ├── options/              # Pure option analytics, shared by backend, research-agent and trade-engine
-│   ├── payoff.py, margin.py, probability.py   # payoff/breakevens/greeks, SPAN-style margin estimate, POP/EV
+│   ├── payoff.py, margin.py, probability.py   # payoff/breakevens/greeks, SPAN + peak entry margin, insufficient-funds parser, POP/EV
+│   ├── spread_engine.py, spread_structures.py # OTM-only, clean-strike (100>50>10>5) & India VIX (1:2 vs 1:2:1) spread builders
 │   ├── templates.py, ideas.py                 # named structures; on-demand defined-risk strategy suggestions
 │   ├── contracts.py                           # exchange option symbols (checked against all Upstox options)
 │   ├── execution_rules.py                     # how a saved strategy runs: ordering, rollback, 2x target, expiry exit
