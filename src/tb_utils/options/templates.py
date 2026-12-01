@@ -158,7 +158,7 @@ _TEMPLATES: tuple[Template, ...] = (
     # ── Butterflies (body at the target) ─────────────────────────────────────
     Template(
         "call_butterfly",
-        "Call Butterfly",
+        "Bull Call Ratio Spread",
         BULLISH,
         DEBIT,
         (_leg(BUY, CE, -1), _leg(SELL, CE, 0, 2), _leg(BUY, CE, 1)),
@@ -169,7 +169,7 @@ _TEMPLATES: tuple[Template, ...] = (
     ),
     Template(
         "put_butterfly",
-        "Put Butterfly",
+        "Bear Put Ratio Spread",
         BEARISH,
         DEBIT,
         (_leg(BUY, PE, 1), _leg(SELL, PE, 0, 2), _leg(BUY, PE, -1)),
