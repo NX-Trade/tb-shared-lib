@@ -87,6 +87,7 @@ from tb_utils.options.spread_engine import (
     StaleChainError,
     build_spread,
     build_vertical_spread,
+    build_vix_spread,
 )
 from tb_utils.options.spread_policy import (
     HIGH_VOL,
@@ -195,6 +196,7 @@ __all__ = [
     "StaleChainError",
     "build_spread",
     "build_vertical_spread",
+    "build_vix_spread",
     "LegSpec",
     "StructureSpec",
     "choose_vertical",

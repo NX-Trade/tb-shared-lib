@@ -11,6 +11,8 @@ Spec: ``tb-ai-brain/strategies/options_spread_and_basket_strategies.md`` §2 (li
 from dataclasses import dataclass
 from typing import Optional
 
+Band = tuple[float, float]
+
 # Volatility regimes, from the ATM straddle as a share of the underlying (spec §3).
 LOW_VOL = "LOW_NORMAL"  # options are cheap: buy a debit spread
 TRANSITIONAL = "TRANSITIONAL"  # fairly priced: debit, but only with a better payoff
@@ -61,6 +63,23 @@ class SpreadPolicy:  # pylint: disable=too-many-instance-attributes
     # None switches the rule off: the STC auto-trader keeps its delta bands only. The builder's
     # suggestions set 0.30 so the hedge sits far out, not one strike from the short.
     max_credit_hedge_ratio: Optional[float] = None
+
+    # Strike cleanliness & OTM-only rules:
+    # - require_integer_strikes drops decimal strikes (e.g. 202.5)
+    # - otm_only requires CE strike > spot and PE strike < spot (no ATM or ITM legs)
+    # - strike_step_preference ranks clean multiples highest (100 > 50 > 10 > 5)
+    require_integer_strikes: bool = True
+    otm_only: bool = True
+    strike_step_preference: tuple[int, ...] = (100, 50, 10, 5)
+
+    # India VIX regime routing for automated spreads:
+    # - India VIX >= 16: 2-leg Bull Call / Bear Put debit spread with R:R >= 1:2 (2.0)
+    # - India VIX < 16:  3-leg 1:2:1 Bull Call / Bear Put ratio spread with R:R >= 1:3 (3.0)
+    vix_high_threshold: float = 16.0
+    vix_high_min_reward_risk: float = 2.0
+    vix_low_ratio_min_reward_risk: float = 3.0
+    ratio_long_wing_delta: Band = (0.05, 0.20)
+    ratio_short_body_delta: Band = (0.15, 0.35)
 
 
 def classify_regime(straddle_pct: float, policy: SpreadPolicy) -> str:

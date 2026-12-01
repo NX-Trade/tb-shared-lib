@@ -33,13 +33,18 @@ from tb_utils.options.ideas import Quote, Skip
 from tb_utils.options.payoff import Leg, breakevens, max_profit_loss, net_premium
 from tb_utils.options.probability import analyze_probability
 from tb_utils.options.spread_policy import SpreadPolicy, classify_regime
-from tb_utils.options.spread_rules import Rejection, check_leg_liquidity
+from tb_utils.options.spread_rules import (
+    Rejection,
+    check_leg_liquidity,
+    check_strike_eligibility,
+)
 from tb_utils.options.spread_structures import (
     CandidateFacts,
     StructureChooser,
     StructureSpec,
     choose_debit_vertical,
     choose_vertical,
+    choose_vix_spread,
 )
 from tb_utils.options.spread_types import (
     BUY,
@@ -81,6 +86,7 @@ class Frame:  # pylint: disable=too-many-instance-attributes
     candidates: tuple[Candidate, ...] = ()
     passed: tuple[Spread, ...] = ()
     rejections: tuple[Rejection, ...] = ()
+    india_vix: Optional[float] = None
 
     @property
     def chain(self):
@@ -176,7 +182,7 @@ def _choose_structure(frame: Frame) -> Frame | SpreadResult:
 
 
 def _screen_legs(frame: Frame) -> Frame | SpreadResult:
-    """Keep the quotes of the structure's option types that clear the liquidity rules."""
+    """Keep the quotes of the structure's option types that clear strike & liquidity rules."""
     wanted = {leg.option_type for leg in frame.structure.legs}
     liquid: list[Scored] = []
     rejected = list(frame.rejections)
@@ -186,6 +192,10 @@ def _screen_legs(frame: Frame) -> Frame | SpreadResult:
         failed = check_leg_liquidity(quote, frame.policy)
         if failed:
             rejected.append(failed)
+            continue
+        strike_fail = check_strike_eligibility(quote, frame.chain.spot, frame.policy)
+        if strike_fail:
+            rejected.append(strike_fail)
             continue
         greeks = calculate_greeks(
             frame.chain.spot, quote.strike, tte_days=frame.days, iv_pct=quote.iv,
@@ -279,6 +289,16 @@ def _evaluate_one(
         for leg, l in zip(spec.legs, legs, strict=True)  # noqa: E741
     )
     strikes = [l.strike for l in legs]  # noqa: E741
+    min_rr: Optional[float] = None
+    if spec.key.endswith("_ratio_121"):
+        min_rr = frame.policy.vix_low_ratio_min_reward_risk
+    elif (
+        frame.india_vix is not None
+        and frame.india_vix >= frame.policy.vix_high_threshold
+        and spec.key in ("bull_call_spread", "bear_put_spread")
+    ):
+        min_rr = frame.policy.vix_high_min_reward_risk
+
     facts = CandidateFacts(
         regime=frame.regime,
         net_per_share=net / chain.lot_size,
@@ -286,6 +306,7 @@ def _evaluate_one(
         width=max(strikes) - min(strikes),
         reward_risk=max_profit / max_loss,
         pop=analyze_probability(payoff_legs, chain.spot, frame.atm_iv, frame.days).pop,
+        min_reward_risk=min_rr,
     )
     for rule in spec.rules:
         failed = rule(facts, frame.policy)
@@ -394,6 +415,33 @@ def build_debit_vertical_spread(
     return build_spread(fresh, action, now, policy, choose_debit_vertical)
 
 
+def build_vix_spread(
+    fresh: FreshChain,
+    action: str,
+    now: dt.datetime,
+    india_vix: Optional[float] = None,
+    policy: SpreadPolicy = SpreadPolicy(),  # noqa: B008 - frozen, so safe as a default
+) -> SpreadResult:
+    """Build an OTM-only, clean-strike spread routed by India VIX.
+
+    - India VIX >= 16 (or unavailable): 2-leg Bull Call / Bear Put spread (R:R >= 1:2).
+    - India VIX < 16:  3-leg 1:2:1 Bull Call / Bear Put ratio spread (R:R >= 1:3).
+    """
+    frame: Frame | SpreadResult = Frame(
+        fresh,
+        (action or "").upper(),
+        now,
+        policy,
+        lambda a, r, p: choose_vix_spread(a, r, p, india_vix=india_vix),
+        india_vix=india_vix,
+    )
+    for stage in PIPELINE:
+        frame = stage(frame)
+        if isinstance(frame, SpreadResult):
+            return frame
+    return _rank(frame)
+
+
 __all__ = [
     "FreshChain",
     "Frame",
@@ -404,4 +452,5 @@ __all__ = [
     "build_spread",
     "build_vertical_spread",
     "build_debit_vertical_spread",
+    "build_vix_spread",
 ]
