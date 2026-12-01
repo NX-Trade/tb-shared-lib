@@ -8,7 +8,8 @@ Upstox API v2 requires exact instrument keys:
 - Equities: ``NSE_EQ|{isin}`` (e.g. ``NSE_EQ|INE742F01042``)
 - Indices: ``NSE_INDEX|{name}`` (e.g. ``NSE_INDEX|Nifty 50``)
 - F&O Contracts (Options & Futures): ``NSE_FO|{exchange_token}``
-  (e.g. ``NSE_FO|81397`` for ``ADANIPORTS26SEP1800CE``, ``NSE_FO|56480`` for ``BAJAJ-AUTO26SEP11300PE``)
+  (e.g. ``NSE_FO|81397`` for ``ADANIPORTS26SEP1800CE``,
+  ``NSE_FO|56480`` for ``BAJAJ-AUTO26SEP11300PE``)
 
 Sending an invalid key such as ``NSE_EQ|ADANIPORTS26SEP1800CE`` causes an HTTP 400
 bad request which trips the provider circuit breaker and halts order placement
@@ -57,13 +58,77 @@ MONTH_NAMES: list[str] = [
 
 _IN_MEMORY_KEY_CACHE: dict[str, str] = {}
 
+_PRIMARY_KEY_PREFIXES = ("NSE_EQ|", "NSE_INDEX|")
+_DERIVATIVE_TYPES = frozenset({"CE", "PE", "FUT"})
+
+
+def _set_lookup(
+    lookup: dict[str, str], map_key: str, instrument_key: str, *, primary: bool
+) -> None:
+    """Write ``lookup[map_key] = instrument_key`` without letting FO clobber EQ/INDEX."""
+    existing = lookup.get(map_key)
+    if not primary and existing and existing.startswith(_PRIMARY_KEY_PREFIXES):
+        return
+    lookup[map_key] = instrument_key
+
+
+def _index_fo_contract(lookup: dict[str, str], item: dict[str, Any], key: str) -> None:
+    """Index compact monthly/weekly NSE option and future symbols for an ``NSE_FO`` row."""
+    underlying = (item.get("underlying_symbol") or item.get("asset_symbol") or "").upper().strip()
+    inst_type = (item.get("instrument_type") or "").upper().strip()
+    strike = item.get("strike_price")
+    expiry_ms = item.get("expiry")
+    if not (underlying and expiry_ms):
+        return
+
+    # Upstox expiry is millisecond epoch in UTC. IST is UTC+5:30.
+    exp_ist = dt.datetime.fromtimestamp(expiry_ms / 1000, tz=dt.UTC) + dt.timedelta(
+        hours=5, minutes=30
+    )
+    yy = exp_ist.strftime("%y")
+    mon = MONTH_NAMES[exp_ist.month - 1]
+    dd = exp_ist.strftime("%d")
+    underlying_clean = underlying.replace("-", "")
+
+    if inst_type in ("CE", "PE") and strike is not None:
+        strike_str = f"{strike:.2f}".rstrip("0").rstrip(".")
+        m_char = (
+            str(exp_ist.month)
+            if exp_ist.month < 10
+            else ("O" if exp_ist.month == 10 else ("N" if exp_ist.month == 11 else "D"))
+        )
+        for prefix in (underlying, underlying_clean):
+            lookup[f"{prefix}{yy}{mon}{strike_str}{inst_type}"] = key
+            lookup[f"{prefix}{yy}{mon}{dd}{strike_str}{inst_type}"] = key
+            lookup[f"{prefix}{yy}{m_char}{dd}{strike_str}{inst_type}"] = key
+    elif inst_type == "FUT":
+        for prefix in (underlying, underlying_clean):
+            lookup[f"{prefix}{yy}{mon}FUT"] = key
+            lookup[f"{prefix}{yy}{mon}{dd}FUT"] = key
+
+
+def _looks_like_derivative(clean_symbol: str) -> bool:
+    """Return True if ``clean_symbol`` is an option or future contract rather than a spot ticker."""
+    try:
+        parsed = parse_trading_symbol(clean_symbol)
+        if parsed.instrument_type in (
+            InstrumentTypeEnum.CE,
+            InstrumentTypeEnum.PE,
+            InstrumentTypeEnum.FUT,
+        ):
+            return True
+    except Exception:
+        if any(clean_symbol.endswith(suffix) for suffix in ("CE", "PE", "FUT")):
+            return True
+    return any(tok in ("CE", "PE", "FUT") for tok in clean_symbol.split())
+
 
 def build_upstox_lookup(items: list[dict[str, Any]]) -> dict[str, str]:
     """Parse Upstox instrument master items into a comprehensive symbol-to-key dictionary.
 
     Maps:
     - Raw trading_symbol (with and without spaces)
-    - Underlying company name
+    - Underlying company name (equities & indices only — never F&O contracts)
     - ISIN
     - Standard NSE compact option format (``UNDERLYING + YY + MON + STRIKE + TYPE``)
     - Weekly option formats (with day and single-char month format)
@@ -86,60 +151,29 @@ def build_upstox_lookup(items: list[dict[str, Any]]) -> dict[str, str]:
         raw_ts = (d.get("trading_symbol") or "").upper().strip()
         name = (d.get("name") or "").upper().strip()
         isin = (d.get("isin") or "").upper().strip()
+        is_derivative_item = (seg is not None and seg.endswith("_FO")) or (
+            (d.get("instrument_type") or "").upper().strip() in _DERIVATIVE_TYPES
+        )
+        is_primary = (seg in ("NSE_EQ", "NSE_INDEX")) or key.startswith(_PRIMARY_KEY_PREFIXES)
 
         if raw_ts:
-            lookup[raw_ts] = key
-            lookup[raw_ts.replace(" ", "")] = key
-            lookup[raw_ts.replace("-", "")] = key
-            lookup[raw_ts.replace(" ", "").replace("-", "")] = key
-        if name:
-            lookup[name] = key
-            lookup[name.replace(" ", "")] = key
+            for variant in (
+                raw_ts,
+                raw_ts.replace(" ", ""),
+                raw_ts.replace("-", ""),
+                raw_ts.replace(" ", "").replace("-", ""),
+            ):
+                _set_lookup(lookup, variant, key, primary=is_primary)
+        if name and not is_derivative_item:
+            # Derivative rows often set `name` to the bare underlying symbol (e.g. "BHEL");
+            # skip them so an NSE_FO token never shadows the equity NSE_EQ|<isin> key.
+            _set_lookup(lookup, name, key, primary=is_primary)
+            _set_lookup(lookup, name.replace(" ", ""), key, primary=is_primary)
         if isin:
-            lookup[isin] = key
+            _set_lookup(lookup, isin, key, primary=is_primary)
 
         if seg == "NSE_FO":
-            underlying = (d.get("underlying_symbol") or d.get("asset_symbol") or "").upper().strip()
-            inst_type = (d.get("instrument_type") or "").upper().strip()
-            strike = d.get("strike_price")
-            expiry_ms = d.get("expiry")
-
-            if underlying and expiry_ms:
-                # Upstox expiry is millisecond epoch in UTC. IST is UTC+5:30.
-                exp_dt = dt.datetime.fromtimestamp(expiry_ms / 1000, tz=dt.UTC)
-                exp_ist = exp_dt + dt.timedelta(hours=5, minutes=30)
-                yy = exp_ist.strftime("%y")
-                mon = MONTH_NAMES[exp_ist.month - 1]
-                dd = exp_ist.strftime("%d")
-
-                underlying_clean = underlying.replace("-", "")
-
-                if inst_type in ("CE", "PE") and strike is not None:
-                    strike_str = f"{strike:.2f}".rstrip("0").rstrip(".")
-
-                    # 1. Standard Monthly NSE: ADANIPORTS26SEP1800CE
-                    lookup[f"{underlying}{yy}{mon}{strike_str}{inst_type}"] = key
-                    lookup[f"{underlying_clean}{yy}{mon}{strike_str}{inst_type}"] = key
-
-                    # 2. Weekly with day: ADANIPORTS26SEP291800CE
-                    lookup[f"{underlying}{yy}{mon}{dd}{strike_str}{inst_type}"] = key
-                    lookup[f"{underlying_clean}{yy}{mon}{dd}{strike_str}{inst_type}"] = key
-
-                    # 3. Weekly NSE single-char month format: NIFTY2692224000PE (1-9, O, N, D)
-                    m_char = (
-                        str(exp_ist.month)
-                        if exp_ist.month < 10
-                        else ("O" if exp_ist.month == 10 else ("N" if exp_ist.month == 11 else "D"))
-                    )
-                    lookup[f"{underlying}{yy}{m_char}{dd}{strike_str}{inst_type}"] = key
-                    lookup[f"{underlying_clean}{yy}{m_char}{dd}{strike_str}{inst_type}"] = key
-
-                elif inst_type == "FUT":
-                    # Futures: ADANIPORTS26SEPFUT
-                    lookup[f"{underlying}{yy}{mon}FUT"] = key
-                    lookup[f"{underlying_clean}{yy}{mon}FUT"] = key
-                    lookup[f"{underlying}{yy}{mon}{dd}FUT"] = key
-                    lookup[f"{underlying_clean}{yy}{mon}{dd}FUT"] = key
+            _index_fo_contract(lookup, d, key)
 
     return lookup
 
@@ -218,6 +252,121 @@ def sync_upstox_instruments_to_redis(
         return 0
 
 
+def _cache_resolved(symbol: str, clean_symbol: str, key: str) -> str:
+    _IN_MEMORY_KEY_CACHE[symbol] = key
+    _IN_MEMORY_KEY_CACHE[clean_symbol] = key
+    return key
+
+
+def _resolve_from_redis(
+    redis_client: Optional[Any],
+    clean_symbol: str,
+    *,
+    is_derivative: bool,
+    cold_prime: bool = False,
+) -> Optional[str]:
+    if redis_client is None:
+        return None
+    try:
+        if cold_prime and redis_client.hlen(REDIS_KEY_UPSTOX_INSTRUMENTS) == 0:
+            logger.info("Redis Upstox instruments hash is empty. Priming from master feed...")
+            sync_upstox_instruments_to_redis(redis_client)
+        for field in (clean_symbol, clean_symbol.replace("-", ""), clean_symbol.replace(" ", "")):
+            val = redis_client.hget(REDIS_KEY_UPSTOX_INSTRUMENTS, field)
+            if not val:
+                continue
+            decoded = val.decode("utf-8") if isinstance(val, bytes) else str(val)
+            if not is_derivative and decoded.startswith("NSE_FO|"):
+                logger.warning(
+                    "Ignoring poisoned NSE_FO key %s in Redis for spot ticker %s.",
+                    decoded,
+                    clean_symbol,
+                )
+                return None
+            return decoded
+    except Exception as exc:
+        logger.warning("Redis lookup failed for Upstox instrument %s: %s", clean_symbol, exc)
+    return None
+
+
+def _resolve_from_db(db: Optional[Session], clean_symbol: str) -> Optional[str]:
+    if db is None:
+        return None
+    try:
+        row = (
+            db.query(Instrument.isin, Instrument.is_index)
+            .filter(func.upper(Instrument.symbol) == clean_symbol)
+            .first()
+        )
+        if not row:
+            return None
+        if row.is_index == 1:
+            return f"NSE_INDEX|{clean_symbol}"
+        return f"NSE_EQ|{row.isin}" if row.isin else f"NSE_EQ|{clean_symbol}"
+    except Exception as exc:
+        logger.warning("DB lookup failed for Upstox instrument %s: %s", clean_symbol, exc)
+        return None
+
+
+def _resolve_via_search_api(
+    access_token: Optional[str],
+    clean_symbol: str,
+    *,
+    is_derivative: bool,
+    redis_client: Optional[Any],
+) -> Optional[str]:
+    if not access_token:
+        return None
+    try:
+        params: dict[str, str] = {"query": clean_symbol}
+        if is_derivative:
+            params["segments"] = "FO"
+        resp = requests.get(
+            UpstoxApiConfig.url("/instruments/search"),
+            headers=UpstoxApiConfig.bearer_headers(access_token),
+            params=params,
+            timeout=10,
+        )
+        if not resp.ok:
+            return None
+        items = resp.json().get("data", [])
+        if not items:
+            return None
+        target_no_space = clean_symbol.replace(" ", "")
+        target_no_dash = clean_symbol.replace("-", "")
+        for item in items:
+            item_ts = (item.get("trading_symbol") or "").upper().replace(" ", "")
+            item_key = item.get("instrument_key")
+            if item_key and item_ts in (target_no_space, target_no_dash):
+                if redis_client is not None:
+                    try:
+                        redis_client.hset(REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol, item_key)
+                    except Exception:
+                        pass
+                return item_key
+        return items[0].get("instrument_key")
+    except Exception as exc:
+        logger.warning("Upstox Search API failed for %s: %s", clean_symbol, exc)
+        return None
+
+
+def _extract_formatted_key(symbol: str, raw: str) -> tuple[Optional[str], str]:
+    """Return ``(resolved_key, clean_symbol)`` if ``raw`` is already formatted or an ISIN."""
+    if "|" in raw:
+        prefix, token = raw.split("|", 1)
+        token_clean = token.upper().replace("-EQ", "").strip()
+        if token_clean.startswith(("INE", "INF", "IN9")) and len(token_clean) == 12:
+            return _cache_resolved(symbol, token_clean, f"{prefix}|{token_clean}"), token_clean
+        if prefix in ("NSE_INDEX", "BSE_INDEX", "NSE_FO"):
+            _IN_MEMORY_KEY_CACHE[symbol] = raw
+            return raw, token_clean
+        return None, token_clean
+    clean_symbol = raw.upper().replace("-EQ", "").strip()
+    if clean_symbol.startswith(("INE", "INF", "IN9")) and len(clean_symbol) == 12:
+        return _cache_resolved(symbol, clean_symbol, f"NSE_EQ|{clean_symbol}"), clean_symbol
+    return None, clean_symbol
+
+
 def resolve_upstox_instrument_key(
     symbol: str,
     redis_client: Optional[Any] = None,
@@ -248,157 +397,40 @@ def resolve_upstox_instrument_key(
     if not symbol:
         return None
 
-    raw = symbol.strip()
+    direct_key, clean_symbol = _extract_formatted_key(symbol, symbol.strip())
+    if direct_key:
+        return direct_key
 
-    # 1. Already formatted key with pipe separator
-    if "|" in raw:
-        prefix, token = raw.split("|", 1)
-        token_clean = token.upper().replace("-EQ", "").strip()
-        # If token is a valid 12-char Indian ISIN
-        if token_clean.startswith(("INE", "INF", "IN9")) and len(token_clean) == 12:
-            key = f"{prefix}|{token_clean}"
-            _IN_MEMORY_KEY_CACHE[symbol] = key
-            return key
-        if prefix in ("NSE_INDEX", "BSE_INDEX", "NSE_FO"):
-            _IN_MEMORY_KEY_CACHE[symbol] = raw
-            return raw
-        clean_symbol = token_clean
-    else:
-        clean_symbol = raw.upper().replace("-EQ", "").strip()
+    # Detect whether symbol is a derivative contract up front so cached NSE_FO
+    # keys can never shadow a plain equity/index ticker (e.g. "BHEL" -> NSE_FO|...).
+    is_derivative = _looks_like_derivative(clean_symbol)
 
-    # If the clean symbol itself is an ISIN
-    if clean_symbol.startswith(("INE", "INF", "IN9")) and len(clean_symbol) == 12:
-        key = f"NSE_EQ|{clean_symbol}"
-        _IN_MEMORY_KEY_CACHE[symbol] = key
-        return key
+    cached_key = _IN_MEMORY_KEY_CACHE.get(clean_symbol)
+    if cached_key and (is_derivative or not cached_key.startswith("NSE_FO|")):
+        return cached_key
 
-    # 2. Check in-memory cache
-    if clean_symbol in _IN_MEMORY_KEY_CACHE:
-        return _IN_MEMORY_KEY_CACHE[clean_symbol]
+    resolved = (
+        _resolve_from_redis(redis_client, clean_symbol, is_derivative=is_derivative)
+        or _resolve_from_db(db, clean_symbol)
+        or _resolve_from_redis(
+            redis_client, clean_symbol, is_derivative=is_derivative, cold_prime=True
+        )
+        or _resolve_via_search_api(
+            access_token, clean_symbol, is_derivative=is_derivative, redis_client=redis_client
+        )
+    )
+    if resolved:
+        return _cache_resolved(symbol, clean_symbol, resolved)
 
-    # 3. Check Redis hash
-    if redis_client is not None:
-        try:
-            val = redis_client.hget(REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol)
-            if not val:
-                val = redis_client.hget(REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol.replace("-", ""))
-            if not val:
-                val = redis_client.hget(REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol.replace(" ", ""))
-
-            if val:
-                decoded = val.decode("utf-8") if isinstance(val, bytes) else str(val)
-                _IN_MEMORY_KEY_CACHE[symbol] = decoded
-                _IN_MEMORY_KEY_CACHE[clean_symbol] = decoded
-                return decoded
-        except Exception as exc:
-            logger.warning("Redis lookup failed for Upstox instrument %s: %s", clean_symbol, exc)
-
-    # 4. Check DB Instrument table (for plain equities and indices)
-    if db is not None:
-        try:
-            row = (
-                db.query(Instrument.isin, Instrument.is_index)
-                .filter(func.upper(Instrument.symbol) == clean_symbol)
-                .first()
-            )
-            if row:
-                if row.is_index == 1:
-                    key = f"NSE_INDEX|{clean_symbol}"
-                elif row.isin:
-                    key = f"NSE_EQ|{row.isin}"
-                else:
-                    key = f"NSE_EQ|{clean_symbol}"
-                _IN_MEMORY_KEY_CACHE[symbol] = key
-                _IN_MEMORY_KEY_CACHE[clean_symbol] = key
-                return key
-        except Exception as exc:
-            logger.warning("DB lookup failed for Upstox instrument %s: %s", clean_symbol, exc)
-
-    # Detect if symbol is a derivative contract
-    is_derivative = False
-    try:
-        parsed = parse_trading_symbol(clean_symbol)
-        if parsed.instrument_type in (
-            InstrumentTypeEnum.CE,
-            InstrumentTypeEnum.PE,
-            InstrumentTypeEnum.FUT,
-        ):
-            is_derivative = True
-    except Exception:
-        if any(clean_symbol.endswith(suffix) for suffix in ("CE", "PE", "FUT")):
-            is_derivative = True
-
-    # 5. Cold cache: if Redis hash is empty, populate from master feed on the fly
-    if redis_client is not None:
-        try:
-            count = redis_client.hlen(REDIS_KEY_UPSTOX_INSTRUMENTS)
-            if count == 0:
-                logger.info("Redis Upstox instruments hash is empty. Priming from master feed...")
-                sync_upstox_instruments_to_redis(redis_client)
-                val = redis_client.hget(REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol)
-                if not val:
-                    val = redis_client.hget(
-                        REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol.replace("-", "")
-                    )
-                if val:
-                    decoded = val.decode("utf-8") if isinstance(val, bytes) else str(val)
-                    _IN_MEMORY_KEY_CACHE[symbol] = decoded
-                    _IN_MEMORY_KEY_CACHE[clean_symbol] = decoded
-                    return decoded
-        except Exception as exc:
-            logger.warning("Auto-priming Redis Upstox instruments failed: %s", exc)
-
-    # 6. Upstox Search API fallback if access token available
-    if access_token:
-        try:
-            search_url = UpstoxApiConfig.url("/instruments/search")
-            headers = UpstoxApiConfig.bearer_headers(access_token)
-            params = {"query": clean_symbol}
-            if is_derivative:
-                params["segments"] = "FO"
-            resp = requests.get(search_url, headers=headers, params=params, timeout=10)
-            if resp.ok:
-                resp_json = resp.json()
-                items = resp_json.get("data", [])
-                if items:
-                    for item in items:
-                        item_ts = (item.get("trading_symbol") or "").upper().replace(" ", "")
-                        item_key = item.get("instrument_key")
-                        if item_key:
-                            if item_ts == clean_symbol.replace(
-                                " ", ""
-                            ) or item_ts == clean_symbol.replace("-", ""):
-                                _IN_MEMORY_KEY_CACHE[symbol] = item_key
-                                _IN_MEMORY_KEY_CACHE[clean_symbol] = item_key
-                                if redis_client is not None:
-                                    try:
-                                        redis_client.hset(
-                                            REDIS_KEY_UPSTOX_INSTRUMENTS, clean_symbol, item_key
-                                        )
-                                    except Exception:
-                                        pass
-                                return item_key
-                    # Fallback to first item if segment matches
-                    first_key = items[0].get("instrument_key")
-                    if first_key:
-                        _IN_MEMORY_KEY_CACHE[symbol] = first_key
-                        return first_key
-        except Exception as exc:
-            logger.warning("Upstox Search API failed for %s: %s", clean_symbol, exc)
-
-    # 7. Derivative safety guard: NEVER send NSE_EQ for an option or future!
     if is_derivative:
         logger.error(
-            "Could not resolve Upstox instrument key for derivative contract %s. Rejecting to prevent circuit breaker trip.",
+            "Could not resolve Upstox instrument key for derivative contract %s. "
+            "Rejecting to prevent circuit breaker trip.",
             clean_symbol,
         )
         return None
 
-    # Plain equity fallback (e.g. offline unit test environment or cash symbol)
-    fallback_key = f"NSE_EQ|{clean_symbol}"
-    _IN_MEMORY_KEY_CACHE[symbol] = fallback_key
-    _IN_MEMORY_KEY_CACHE[clean_symbol] = fallback_key
-    return fallback_key
+    return _cache_resolved(symbol, clean_symbol, f"NSE_EQ|{clean_symbol}")
 
 
 def reset_upstox_circuit_breaker(redis_client: Any, endpoint_class: str = "order") -> bool:
