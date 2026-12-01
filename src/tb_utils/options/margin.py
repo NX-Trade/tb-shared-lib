@@ -39,6 +39,7 @@ points.
 # stdlib
 import datetime as dt
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Optional
@@ -399,3 +400,35 @@ def estimate_peak_entry_margin(
     debit = max(float(net_debit), 0.0)
     short_margin = sum(float(strike) * int(qty) * naked_short_pct for strike, qty in short_legs)
     return round(debit + short_margin, 2)
+
+
+_INSUFFICIENT_FUNDS_RE = re.compile(
+    r"available\s+funds\s*[-:]\s*(?:rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)"
+    r".*?require\s*(?:rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+@dataclass(frozen=True)
+class InsufficientFundsRejection:
+    """Parsed broker rejection reporting available vs. required margin in INR."""
+
+    available: float
+    required: float
+
+    @property
+    def shortfall(self) -> float:
+        """INR gap between required and available funds."""
+        return round(max(self.required - self.available, 0.0), 2)
+
+
+def parse_insufficient_funds_error(message: str) -> Optional[InsufficientFundsRejection]:
+    """Extract available and required INR from a broker insufficient-funds rejection string."""
+    if not message:
+        return None
+    match = _INSUFFICIENT_FUNDS_RE.search(message)
+    if not match:
+        return None
+    available = float(match.group(1).replace(",", ""))
+    required = float(match.group(2).replace(",", ""))
+    return InsufficientFundsRejection(available=available, required=required)

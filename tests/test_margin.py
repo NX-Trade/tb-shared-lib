@@ -266,3 +266,19 @@ class TestEdges:
     def test_unknown_instrument_kind_is_refused(self):
         with pytest.raises(ValueError, match="kind"):
             estimate_margin([leg("SELL", 24500)], NIFTY, SIGMA, "COMMODITY", TODAY)
+
+    def test_parse_insufficient_funds_error(self):
+        from tb_utils.options import parse_insufficient_funds_error
+
+        msg = (
+            "filled 0/600, status REJECTED: Your order has been rejected due to Insufficient Funds. "
+            "Available funds - Rs. 63201.74. You require Rs. 109397.89 funds to execute this order."
+        )
+        parsed = parse_insufficient_funds_error(msg)
+        assert parsed is not None
+        assert parsed.available == 63201.74
+        assert parsed.required == 109397.89
+        assert parsed.shortfall == 46196.15
+
+        assert parse_insufficient_funds_error("Order rejected: invalid price") is None
+        assert parse_insufficient_funds_error("") is None
