@@ -504,7 +504,7 @@ def _vertical_ideas(  # pylint: disable=too-many-locals
             for l in spread.legs  # noqa: E741  # pylint: disable=invalid-name
         ]
         idea, reason = _judge(
-            ctx, get_template(spread.structure), legs, 0.0, _steps_between(ctx, legs)
+            ctx, get_template(spread.structure), legs, ctx.config.min_reward_risk, _steps_between(ctx, legs)
         )
         if idea is not None:
             ideas.append(idea)
