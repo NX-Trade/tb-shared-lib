@@ -64,6 +64,8 @@ class TradingSignalResponse(TradingSignalCreate):
     is_executed: bool
     created_at: datetime
     symbol: Optional[str] = None
+    margin_required_approx: Optional[float] = None
+    pop: Optional[float] = None
 
 
 class TradingOrderCreate(BaseSchema):
@@ -210,6 +212,7 @@ class OptionStrategyCreate(BaseSchema):
     max_profit: Optional[float] = None
     max_loss: Optional[float] = None
     risk_reward_ratio: Optional[float] = None
+    pop: Optional[float] = None
     breakeven_price: Optional[float] = None
     underlying_entry_price: float
     underlying_target_price: Optional[float] = None

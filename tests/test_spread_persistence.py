@@ -48,6 +48,19 @@ def test_the_row_carries_the_spreads_identity_and_economics(debit):
     assert (row.max_profit, row.max_loss) == (debit.max_profit, debit.max_loss)
     assert row.breakeven_price == debit.breakevens[0]
     assert row.risk_reward_ratio == debit.reward_risk
+    assert row.pop == round(debit.pop, 4)
+    short_leg = next(leg for leg in debit.legs if leg.action == "SELL")
+    expected_peak = round(
+        abs(debit.net_premium) + short_leg.strike * short_leg.lots * debit.lot_size * 0.20, 2
+    )
+    assert row.margin_required_approx == expected_peak
+
+
+def test_the_row_uses_higher_of_span_and_peak_entry_margin(debit):
+    row = strategy_of(debit, margin_required_approx=25_400.0)
+    assert row.margin_required_approx >= 25_400.0
+    huge = strategy_of(debit, margin_required_approx=999_999.0)
+    assert huge.margin_required_approx == 999_999.0
 
 
 def test_the_row_links_back_to_the_signal_that_caused_it(debit):
