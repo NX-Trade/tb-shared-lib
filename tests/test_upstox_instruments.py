@@ -12,8 +12,8 @@ from tb_utils.broker.upstox_instruments import (
 )
 
 
-@pytest.fixture
-def sample_master_items():
+@pytest.fixture(name="sample_master_items")
+def sample_master_items_fixture():
     """Sample Upstox master feed items representing equity, index, options, and futures."""
     # 2026-09-29 15:30:00 IST -> epoch ms
     expiry_dt = dt.datetime(
@@ -141,3 +141,71 @@ def test_reset_upstox_circuit_breaker():
         "http:breaker:UPSTOX:order",
         mapping={"state": 1, "failures": 0},
     )
+
+
+def test_build_upstox_lookup_does_not_let_fo_name_shadow_equity():
+    """NSE_FO `name == underlying_symbol` (e.g. 'BHEL') must never clobber NSE_EQ."""
+    expiry_dt = dt.datetime(
+        2026, 12, 29, 15, 30, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30))
+    )
+    expiry_ms = int(expiry_dt.timestamp() * 1000)
+
+    items = [
+        # FO row BEFORE EQ row
+        {
+            "segment": "NSE_FO",
+            "name": "BHEL",
+            "underlying_symbol": "BHEL",
+            "instrument_type": "FUT",
+            "expiry": expiry_ms,
+            "trading_symbol": "BHEL FUT 29 DEC 26",
+            "instrument_key": "NSE_FO|58924",
+        },
+        {
+            "segment": "NSE_EQ",
+            "name": "BHARAT HEAVY ELECTRICALS LIMITED",
+            "trading_symbol": "BHEL",
+            "isin": "INE257A01026",
+            "instrument_key": "NSE_EQ|INE257A01026",
+        },
+        # FO row AFTER EQ row
+        {
+            "segment": "NSE_FO",
+            "name": "BHEL",
+            "underlying_symbol": "BHEL",
+            "instrument_type": "CE",
+            "strike_price": 260.0,
+            "expiry": expiry_ms,
+            "trading_symbol": "BHEL 260 CE 29 DEC 26",
+            "instrument_key": "NSE_FO|58925",
+        },
+    ]
+
+    lookup = build_upstox_lookup(items)
+
+    assert lookup["BHEL"] == "NSE_EQ|INE257A01026"
+    assert lookup["BHEL26DECFUT"] == "NSE_FO|58924"
+    assert lookup["BHEL26DEC260CE"] == "NSE_FO|58925"
+    assert lookup["BHEL 260 CE 29 DEC 26"] == "NSE_FO|58925"
+
+
+def test_resolve_ignores_poisoned_nse_fo_redis_entry_for_spot_symbol(monkeypatch):
+    """A stale NSE_FO key under a plain ticker in Redis must fall back to DB NSE_EQ|<isin>."""
+    monkeypatch.setattr("tb_utils.broker.upstox_instruments._IN_MEMORY_KEY_CACHE", {})
+    mock_redis = MagicMock()
+    mock_redis.hget.return_value = b"NSE_FO|58924"
+
+    mock_row = MagicMock()
+    mock_row.isin = "INE257A01026"
+    mock_row.is_index = 0
+    mock_db = MagicMock()
+    mock_db.query.return_value.filter.return_value.first.return_value = mock_row
+
+    assert resolve_upstox_instrument_key("BHEL", redis_client=mock_redis, db=mock_db) == (
+        "NSE_EQ|INE257A01026"
+    )
+    # Valid spaced Upstox derivative contract still resolves via Redis
+    mock_redis.hget.return_value = b"NSE_FO|81397"
+    assert resolve_upstox_instrument_key(
+        "ADANIPORTS 1800 CE 29 SEP 26", redis_client=mock_redis
+    ) == ("NSE_FO|81397")
