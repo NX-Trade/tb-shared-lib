@@ -130,7 +130,12 @@ def test_the_automatic_builder_is_always_a_debit_spread_whatever_the_volatility(
 
 
 def test_only_the_bull_call_and_bear_put_spreads_are_automatic():
-    assert set(AUTOMATIC_STRUCTURES) == {"bull_call_spread", "bear_put_spread"}
+    assert set(AUTOMATIC_STRUCTURES) == {
+        "bull_call_spread",
+        "bear_put_spread",
+        "bull_call_ratio_121",
+        "bear_put_ratio_121",
+    }
 
 
 def test_an_unknown_action_is_skipped():
