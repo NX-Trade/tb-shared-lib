@@ -148,6 +148,7 @@ from .telegram import (
     send_error_alert,
     send_sync_alert,
     send_telegram_alert,
+    send_telegram_batch,
 )
 from .time import (
     IST,
@@ -348,6 +349,7 @@ __all__ = [
     "send_error_alert",
     "send_sync_alert",
     "send_telegram_alert",
+    "send_telegram_batch",
     # Option Greeks Utilities
     "GreeksResult",
     "calculate_greeks",
