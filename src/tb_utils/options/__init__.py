@@ -20,11 +20,13 @@ from tb_utils.options.margin import (
     ASSUMPTIONS as MARGIN_ASSUMPTIONS,
 )
 from tb_utils.options.margin import (
+    DEFAULT_NAKED_SHORT_MARGIN_PCT,
     INDEX,
     STOCK,
     MarginBreakdown,
     Sigma,
     estimate_margin,
+    estimate_peak_entry_margin,
     ewma_daily_vol,
     sigma_from_iv,
 )
@@ -137,12 +139,14 @@ __all__ = [
     "ExitBasis",
     "exit_basis",
     "is_vertical",
+    "DEFAULT_NAKED_SHORT_MARGIN_PCT",
     "INDEX",
     "MARGIN_ASSUMPTIONS",
     "STOCK",
     "MarginBreakdown",
     "Sigma",
     "estimate_margin",
+    "estimate_peak_entry_margin",
     "ewma_daily_vol",
     "sigma_from_iv",
     "Extreme",
