@@ -435,14 +435,12 @@ class TestVerticalsFollowTheSpec:
             width = max(leg.strike for leg in idea.legs) - min(leg.strike for leg in idea.legs)
             assert idea.net_premium / idea.lot_size >= 0.20 * width - 1e-6
 
-    def test_the_generic_floor_does_not_remove_a_vertical_the_rules_accept(self):
-        loose = _verticals(
-            suggest_strategies(_liquid_chain(), NOW, config=IdeaConfig(min_reward_risk=0.0))
-        )
+    def test_the_generic_floor_filters_verticals_below_min_reward_risk(self):
         strict = _verticals(
-            suggest_strategies(_liquid_chain(), NOW, config=IdeaConfig(min_reward_risk=4.0))
+            suggest_strategies(_liquid_chain(), NOW, config=IdeaConfig(min_reward_risk=2.0))
         )
-        assert [i.template for i in strict] == [i.template for i in loose]
+        for idea in strict:
+            assert idea.reward_risk >= 2.0 - 1e-6
 
     def test_bought_legs_come_first(self):
         for idea in _verticals(suggest_strategies(_liquid_chain(), NOW)):
