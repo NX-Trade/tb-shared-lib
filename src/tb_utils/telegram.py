@@ -4,6 +4,7 @@ import html
 import logging
 import os
 import re
+import time
 from enum import StrEnum
 from typing import Optional
 
@@ -139,10 +140,21 @@ class TelegramNotifier:
         chunks = _chunk_message(message, max_chars=4000)
         overall_success = True
 
-        for chunk in chunks:
+        for idx, chunk in enumerate(chunks):
+            if idx > 0:
+                time.sleep(2.5)
             payload = {"chat_id": self.chat_id, "text": chunk, "parse_mode": "HTML"}
             try:
                 response = requests.post(self.api_url, json=payload, timeout=10)
+                if response.status_code == 429:
+                    retry_after = self._extract_retry_after(response)
+                    logger.warning(
+                        "Telegram rate-limited (429) on %s; sleeping %.1fs and retrying.",
+                        self.channel,
+                        retry_after,
+                    )
+                    time.sleep(retry_after)
+                    response = requests.post(self.api_url, json=payload, timeout=10)
                 if response.status_code == 400 and "can't parse entities" in response.text:
                     # A stray "<" in the text ("RSI <= 30") is not valid HTML for Telegram and the
                     # whole alert is refused. Resend it as plain text rather than lose it.
@@ -168,6 +180,16 @@ class TelegramNotifier:
             logger.info("Telegram notification sent successfully to %s.", self.channel)
 
         return overall_success
+
+    @staticmethod
+    def _extract_retry_after(response: requests.Response) -> float:
+        """Read Telegram's 429 retry_after delay (capped at 15s, default 5s)."""
+        try:
+            body = response.json()
+            retry_after = float(body.get("parameters", {}).get("retry_after", 5))
+            return max(1.0, min(retry_after, 15.0))
+        except Exception:
+            return 5.0
 
 
 def send_telegram_alert(
@@ -205,3 +227,18 @@ def send_error_alert(
 def send_sync_alert(message: str) -> bool:
     """Convenience function to send an alert to the SYNC data pipeline channel."""
     return send_telegram_alert(message, channel=TelegramChannel.SYNC)
+
+
+def send_telegram_batch(
+    messages: list[str],
+    channel: str | TelegramChannel = TelegramChannel.DEFAULT,
+    delay_seconds: float = 3.0,
+) -> int:
+    """Send multiple Telegram alerts sequentially with a stagger delay to avoid HTTP 429."""
+    sent = 0
+    for idx, msg in enumerate(messages):
+        if idx > 0 and delay_seconds > 0:
+            time.sleep(delay_seconds)
+        if send_telegram_alert(msg, channel=channel):
+            sent += 1
+    return sent
