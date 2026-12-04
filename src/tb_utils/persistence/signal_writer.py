@@ -11,11 +11,27 @@ from sqlalchemy.orm import Session
 # internal
 from tb_utils.models import TradingSignal
 from tb_utils.models.signal import SignalCandidate
+from tb_utils.redis import get_redis
 from tb_utils.time import IST, now_ist, sql_ist_day_range
 from tb_utils.utils import get_instrument_map, resolve_instrument_id
 from tb_utils.utils.enums import InstrumentTypeEnum, SignalActionEnum, StrategyClusterEnum
 
 logger = logging.getLogger(__name__)
+
+SIGNALS_CACHE_VERSION_KEY = "signals:cache:version"
+SIGNALS_CACHE_TTL_SECONDS = 6 * 3600
+
+
+def bump_signals_cache_version(written: int = 1) -> None:
+    """Increment the shared signals cache version in Redis so backend polls refresh immediately."""
+    if written <= 0:
+        return
+    try:
+        client = get_redis()
+        client.incr(SIGNALS_CACHE_VERSION_KEY)
+        client.expire(SIGNALS_CACHE_VERSION_KEY, SIGNALS_CACHE_TTL_SECONDS)
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.debug("Could not bump signals cache version in Redis.", exc_info=True)
 
 
 def positive_price(val: Any) -> Optional[float]:
@@ -206,6 +222,7 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
         written += 1
 
     db.commit()
+    bump_signals_cache_version(written)
     logger.info(
         "Persisted %d signals for %s on %s (rejected=%d, duplicate=%d).",
         written,
@@ -217,4 +234,10 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
     return written
 
 
-__all__ = ["persist_approved_signals", "positive_price"]
+__all__ = [
+    "SIGNALS_CACHE_TTL_SECONDS",
+    "SIGNALS_CACHE_VERSION_KEY",
+    "bump_signals_cache_version",
+    "persist_approved_signals",
+    "positive_price",
+]
