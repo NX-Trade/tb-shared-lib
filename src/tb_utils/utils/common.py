@@ -104,20 +104,23 @@ def is_trading_hours_open() -> bool:
 
 
 def get_instrument_map(session) -> dict[str, int]:
-    """Build a robust map of symbol/ib_symbol to instrument_id.
+    """Build a robust map of symbol/broker symbols to instrument_id.
 
     Handles uppercase/lowercase, trailing spaces, ticker suffixes (.NS, -EQ),
     and common index ticker aliases (NIFTY 50, BANK NIFTY, FINNIFTY).
     """
-    from tb_utils.models import Instrument
+    from tb_utils.models import Instrument  # pylint: disable=import-outside-toplevel
 
     inst_map: dict[str, int] = {}
     instruments = session.query(
-        Instrument.instrument_id, Instrument.symbol, Instrument.ib_symbol
+        Instrument.instrument_id,
+        Instrument.symbol,
+        Instrument.upstox_symbol,
+        Instrument.angelone_symbol,
     ).all()
 
     for inst in instruments:
-        for val in (inst.symbol, inst.ib_symbol):
+        for val in (inst.symbol, inst.upstox_symbol, inst.angelone_symbol):
             if not val:
                 continue
             v_raw = str(val).strip()
@@ -127,9 +130,9 @@ def get_instrument_map(session) -> dict[str, int]:
             for k in (v_raw, v_upper, v_lower):
                 inst_map[k] = inst.instrument_id
                 if "." in k:
-                    inst_map[k.split(".")[0]] = inst.instrument_id
+                    inst_map[k.split(".", maxsplit=1)[0]] = inst.instrument_id
                 if "-" in k:
-                    inst_map[k.split("-")[0]] = inst.instrument_id
+                    inst_map[k.split("-", maxsplit=1)[0]] = inst.instrument_id
 
     # Canonical index alias mappings
     nifty_id = inst_map.get("NIFTY50") or inst_map.get("NIFTY")
@@ -190,5 +193,5 @@ def resolve_instrument_id(symbol: Optional[str], inst_map: dict[str, int]) -> Op
     if sym_clean in inst_map:
         return inst_map[sym_clean]
 
-    base_sym = sym_clean.split(".")[0].split("-")[0]
+    base_sym = sym_clean.split(".", maxsplit=1)[0].split("-", maxsplit=1)[0]
     return inst_map.get(base_sym)

@@ -2,14 +2,30 @@
 
 Background
 ----------
-The NSE option-chain feed does not supply Greeks -- the ``option_chain.delta``,
-``gamma``, ``theta``, and ``vega`` columns are written as NULL by the collector.
 Historically, scanners picked a rough ATM strike estimate and set ``entry_price``
 to the *underlying spot price* -- not an actual option premium, so the resulting
 signal wasn't directly tradeable as a derivative.
 
-This module provides a unified contract resolver for services (tb-signal-bot,
-tb-execution, tb-backend): given a symbol and a directional view
+``option_chain``'s Greeks columns are populated now, so step 4 below recomputes
+rather than filling a gap. Until 2026 this docstring said the collector wrote
+``delta``/``gamma``/``theta``/``vega`` as NULL; that is no longer true:
+
+  * Intraday rows (``source='UPSTOX'``) carry the broker's own Greeks and IV
+    per strike, stored verbatim -- see
+    ``collector.tasks.upstox.option_chain`` and
+    ``collector.etl.upstox_option_chain._side_record``.
+  * NSE rows (``source='NSE'``) have Greeks modelled locally from the published
+    IV, by the remaining EOD chain tasks.
+
+This resolver still computes its own Greeks so candidate selection is
+consistent regardless of which source a row came from -- the two are not
+directly comparable, since Upstox's come from the broker's model and the NSE
+ones from Black-Scholes at day-resolution time-to-expiry. Do not "optimise" this
+by reading the stored columns instead without first deciding how to handle that
+mix.
+
+This module provides a unified contract resolver for services (tb-research-agent,
+tb-trade-engine, tb-backend): given a symbol and a directional view
 (BUY -> bullish -> resolve a CE, SELL -> bearish -> resolve a PE), it:
 
   1. Restricts to expiries with enough time-to-expiry to avoid pure
@@ -25,6 +41,14 @@ tb-execution, tb-backend): given a symbol and a directional view
   6. Derives a premium-based target/stop (``PREMIUM_TARGET_RATIO`` = 1.30,
      ``PREMIUM_STOP_RATIO`` = 0.80).
 """
+# Pre-existing shape of this module, surfaced when the pylint hook re-ran on an
+# unrelated docstring edit: the warnings below are all long-standing and none
+# were introduced by that change. Same convention as `options/strategy_builder.py`.
+# The lazy `redis` import and the module-level client singleton are deliberate;
+# the size warnings on `resolve_option_contract` are real debt worth splitting up
+# separately, with tests, rather than inside a docs commit.
+# pylint: disable=global-statement,import-outside-toplevel
+# pylint: disable=too-many-instance-attributes,too-many-locals,too-many-branches
 
 # stdlib
 import datetime as dt
@@ -227,6 +251,28 @@ def get_symbol_option_chain_aliases(symbol: str) -> list[str]:
     return [s]
 
 
+def _load_db_candidates(db: Session, symbols: list[str], option_type: str) -> list:
+    """Candidates from the first alias with option_chain rows, else an empty list."""
+    for sym in symbols:
+        rows = db.execute(
+            OPTION_CONTRACTS_QUERY, {"symbol": sym, "option_type": option_type}
+        ).fetchall()
+        candidates = _extract_candidates_from_db(rows, option_type) if rows else []
+        if candidates:
+            return candidates
+    return []
+
+
+def _pick_expiry(eligible_expiries: list[dt.date], preference: str) -> dt.date:
+    """Choose the expiry to trade from the sorted eligible ones."""
+    if preference == "next_month":
+        today = dt.date.today()
+        for expiry in eligible_expiries:
+            if (expiry.year, expiry.month) > (today.year, today.month):
+                return expiry
+    return eligible_expiries[0]
+
+
 def resolve_option_contract(
     db: Session,
     symbol: str,
@@ -236,6 +282,7 @@ def resolve_option_contract(
     underlying_entry_price: Optional[float] = None,
     underlying_target_price: Optional[float] = None,
     min_target_move_pct: float = MIN_INTRADAY_OPTION_TARGET_MOVE_PCT,
+    expiry_preference: str = "nearest",
 ) -> Optional[ResolvedContract]:
     """Resolve a concrete, liquid option contract for a directional (BUY/SELL) signal.
 
@@ -252,6 +299,10 @@ def resolve_option_contract(
         underlying_target_price: Optional target 1 price of the underlying signal.
         min_target_move_pct: Minimum required percentage difference between Target 1
             and Entry (default: 2.0%) to offer an intraday option trade.
+        expiry_preference: "nearest" (default) takes the nearest expiry that
+            clears MIN_DTE_DAYS. "next_month" takes the first eligible expiry
+            falling in a later calendar month than today, e.g. the next-month
+            PUT used as a hedge, and falls back to the nearest if there is none.
 
     Returns:
         ResolvedContract, or None if no liquid contract could be resolved or if
@@ -296,14 +347,12 @@ def resolve_option_contract(
 
     # 2. If not in Redis, try Postgres DB
     if not candidates:
-        for sym in symbol_candidates:
-            rows = db.execute(
-                OPTION_CONTRACTS_QUERY, {"symbol": sym, "option_type": option_type}
-            ).fetchall()
-            if rows:
-                candidates = _extract_candidates_from_db(rows, option_type)
-                if candidates:
-                    break
+        candidates = _load_db_candidates(db, symbol_candidates, option_type)
+
+    # A cached chain holds only the nearest expiry. If that is too close to
+    # expiry to trade, fall through to the DB, which also has the next one.
+    if candidates and not any(c.dte >= MIN_DTE_DAYS for c in candidates):
+        candidates = _load_db_candidates(db, symbol_candidates, option_type)
 
     if not candidates:
         logger.info(
@@ -323,11 +372,11 @@ def resolve_option_contract(
             MIN_DTE_DAYS,
         )
         return None
-    nearest_expiry = eligible_expiries[0]
+    chosen_expiry = _pick_expiry(eligible_expiries, expiry_preference)
 
     filtered_candidates: list[tuple[_OptionCandidate, dict]] = []
     for c in candidates:
-        if c.expiry_date != nearest_expiry:
+        if c.expiry_date != chosen_expiry:
             continue
         if c.open_interest < MIN_OPEN_INTEREST or c.volume < MIN_VOLUME:
             continue
@@ -350,7 +399,7 @@ def resolve_option_contract(
             option_type,
             MIN_OPEN_INTEREST,
             MIN_VOLUME,
-            nearest_expiry,
+            chosen_expiry,
         )
         return None
 

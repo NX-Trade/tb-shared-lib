@@ -9,10 +9,21 @@ def test_get_instrument_map_and_index_aliases():
     """Verify get_instrument_map correctly maps symbols and auto-injects index aliases."""
     mock_session = MagicMock()
     # Mock instruments: RELIANCE, NIFTY50, BANKNIFTY, FINNIFTY
-    mock_inst_rel = MagicMock(instrument_id=101, symbol="RELIANCE", ib_symbol="RELIANCE-EQ")
-    mock_inst_nifty = MagicMock(instrument_id=1001, symbol="NIFTY50", ib_symbol="NIFTY50")
-    mock_inst_bank = MagicMock(instrument_id=1002, symbol="BANKNIFTY", ib_symbol="BANKNIFTY")
-    mock_inst_fin = MagicMock(instrument_id=1003, symbol="FINNIFTY", ib_symbol="FINNIFTY")
+    mock_inst_rel = MagicMock(
+        instrument_id=101, symbol="RELIANCE", upstox_symbol="RELIANCE-EQ", angelone_symbol="2885"
+    )
+    mock_inst_nifty = MagicMock(
+        instrument_id=1001, symbol="NIFTY50", upstox_symbol="NIFTY50", angelone_symbol="99926000"
+    )
+    mock_inst_bank = MagicMock(
+        instrument_id=1002,
+        symbol="BANKNIFTY",
+        upstox_symbol="BANKNIFTY",
+        angelone_symbol="99926009",
+    )
+    mock_inst_fin = MagicMock(
+        instrument_id=1003, symbol="FINNIFTY", upstox_symbol="FINNIFTY", angelone_symbol="99926037"
+    )
 
     mock_session.query.return_value.all.return_value = [
         mock_inst_rel,

@@ -5,7 +5,7 @@ PostgreSQL/TimescaleDB data handling, SQLAlchemy model management,
 Pydantic schema validation, and external API integration.
 """
 
-__version__ = "1.17"
+__version__ = "1.61"
 
 from .broker.base import (
     BrokerAdapter,
@@ -14,6 +14,7 @@ from .broker.base import (
     OrderSide,
     OrderStatus,
     OrderType,
+    PortfolioHolding,
     PortfolioPosition,
     TimeInForce,
 )
@@ -64,6 +65,8 @@ from .models import (
     NseIndex,
     OptionChain,
     OptionDailyMetrics,
+    OptionExecutionLeg,
+    OptionStrategyExecution,
     OptionStrategyLeg,
     OptionStrategySignal,
     ParticipantOI,
@@ -145,6 +148,7 @@ from .telegram import (
     send_error_alert,
     send_sync_alert,
     send_telegram_alert,
+    send_telegram_batch,
 )
 from .time import (
     IST,
@@ -269,6 +273,8 @@ __all__ = [
     "RegimeLog",
     "WatchlistFocus",
     "OptionStrategySignal",
+    "OptionExecutionLeg",
+    "OptionStrategyExecution",
     "OptionStrategyLeg",
     # Schemas
     "GenericResponseSchema",
@@ -343,6 +349,7 @@ __all__ = [
     "send_error_alert",
     "send_sync_alert",
     "send_telegram_alert",
+    "send_telegram_batch",
     # Option Greeks Utilities
     "GreeksResult",
     "calculate_greeks",

@@ -1,3 +1,4 @@
+# pylint: disable=import-outside-toplevel,redefined-outer-name,reimported
 """Unit tests for TelegramNotifier and multi-channel routing."""
 
 import os
@@ -5,7 +6,12 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-from tb_utils import TelegramChannel, TelegramNotifier, send_telegram_alert
+from tb_utils import (
+    TelegramChannel,
+    TelegramNotifier,
+    send_telegram_alert,
+    send_telegram_batch,
+)
 
 
 def test_telegram_channel_enum_values():
@@ -185,7 +191,11 @@ def test_telegram_notifier_chunks_long_message(mock_post):
 @patch("requests.post")
 def test_send_channel_helpers(mock_post):
     """Test send_alpha_alert, send_error_alert, send_sync_alert."""
-    from tb_utils import send_alpha_alert, send_error_alert, send_sync_alert
+    from tb_utils import (  # pylint: disable=import-outside-toplevel
+        send_alpha_alert,
+        send_error_alert,
+        send_sync_alert,
+    )
 
     mock_resp = MagicMock()
     mock_resp.raise_for_status.return_value = None
@@ -229,3 +239,57 @@ def test_telegram_notifier_handles_http_error(mock_post):
 
     assert success is False
     assert mock_post.called
+
+
+def test_an_alert_telegram_cannot_parse_is_resent_as_plain_text():
+    """A raw '<' makes Telegram refuse the HTML; the alert must still arrive."""
+    refused = MagicMock(
+        status_code=400, text='{"description":"Bad Request: can\'t parse entities"}'
+    )
+    accepted = MagicMock(status_code=200, text="{}")
+    accepted.raise_for_status.return_value = None
+
+    with patch("tb_utils.telegram.requests.post", side_effect=[refused, accepted]) as post:
+        ok = TelegramNotifier(token="t", chat_id="c").send("<b>SIGNAL</b> RSI <= 30 &amp; rising")
+
+    assert ok is True
+    assert post.call_count == 2
+    resent = post.call_args_list[1].kwargs["json"]
+    assert "parse_mode" not in resent
+    assert resent["text"] == "SIGNAL RSI <= 30 & rising"
+
+
+def test_telegram_notifier_retries_on_429_retry_after():
+    """HTTP 429 reads parameters.retry_after, sleeps, and retries once."""
+    rate_limited = MagicMock()
+    rate_limited.status_code = 429
+    rate_limited.json.return_value = {"parameters": {"retry_after": 3}}
+
+    ok_resp = MagicMock()
+    ok_resp.status_code = 200
+    ok_resp.raise_for_status.return_value = None
+
+    notifier = TelegramNotifier(token="tok", chat_id="chat")
+    with (
+        patch("tb_utils.telegram.requests.post", side_effect=[rate_limited, ok_resp]) as post,
+        patch("tb_utils.telegram.time.sleep") as mock_sleep,
+    ):
+        ok = notifier.send("SIGNAL TEST")
+
+    assert ok is True
+    assert post.call_count == 2
+    mock_sleep.assert_called_once_with(3.0)
+
+
+def test_send_telegram_batch_staggers_messages():
+    """send_telegram_batch sleeps delay_seconds between consecutive messages."""
+    with (
+        patch("tb_utils.telegram.send_telegram_alert", return_value=True) as mock_send,
+        patch("tb_utils.telegram.time.sleep") as mock_sleep,
+    ):
+        sent = send_telegram_batch(["msg1", "msg2", "msg3"], channel="ALPHA", delay_seconds=3.0)
+
+    assert sent == 3
+    assert mock_send.call_count == 3
+    assert mock_sleep.call_count == 2
+    mock_sleep.assert_called_with(3.0)
