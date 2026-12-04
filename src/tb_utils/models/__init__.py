@@ -28,8 +28,10 @@ from .historical_data import (
     IntradayCandle,
     OptionChain,
     OptionDailyMetrics,
+    OptionOiSnapshot,
 )
 from .historical_valuation import HistoricalValuation
+from .index_outlook import IndexOutlook
 from .instrument import Instrument
 from .market_data import (
     BlockDeal,
@@ -45,12 +47,22 @@ from .market_data import (
     News,
     ParticipantOI,
 )
-from .nse_reference import FnoBanList, FnoExpiry, IndexConstituent, Nifty500AsOfDate, NseIndex
+from .nse_reference import (
+    FnoBanList,
+    FnoBanSync,
+    FnoExpiry,
+    IndexConstituent,
+    Nifty500AsOfDate,
+    NseIndex,
+)
+from .platform_setting import PlatformSetting, PlatformSettingHistory
 from .signal import SignalCandidate
 from .system import RegimeLog, SystemCommand, SystemLog, SystemMetric, TaskLog, WatchlistFocus
 from .trading import (
     ExecutionPlan,
     Holding,
+    OptionExecutionLeg,
+    OptionStrategyExecution,
     OptionStrategyLeg,
     OptionStrategySignal,
     Trade,
@@ -80,6 +92,7 @@ __all__ = [
     "IntradayCandle",
     "OptionChain",
     "OptionDailyMetrics",
+    "OptionOiSnapshot",
     "Instrument",
     "FiiDii",
     "MarketBreadth",
@@ -96,6 +109,9 @@ __all__ = [
     "FundamentalData",
     "FundamentalUniverse",
     "HistoricalValuation",
+    "IndexOutlook",
+    "PlatformSetting",
+    "PlatformSettingHistory",
     "SystemCommand",
     "SystemLog",
     "SystemMetric",
@@ -103,6 +119,8 @@ __all__ = [
     "RegimeLog",
     "WatchlistFocus",
     "OptionStrategySignal",
+    "OptionExecutionLeg",
+    "OptionStrategyExecution",
     "OptionStrategyLeg",
     "Holding",
     "Trade",
@@ -118,4 +136,5 @@ __all__ = [
     "IndexConstituent",
     "FnoExpiry",
     "FnoBanList",
+    "FnoBanSync",
 ]

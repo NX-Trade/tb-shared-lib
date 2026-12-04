@@ -64,6 +64,8 @@ class TradingSignalResponse(TradingSignalCreate):
     is_executed: bool
     created_at: datetime
     symbol: Optional[str] = None
+    margin_required_approx: Optional[float] = None
+    pop: Optional[float] = None
 
 
 class TradingOrderCreate(BaseSchema):
@@ -132,6 +134,7 @@ class PositionResponse(BaseSchema):
     realized_pnl: float = 0.0
     unrealized_pnl: float = 0.0
     last_price: Optional[float] = None
+    last_updated_at: Optional[datetime] = None
     entry_time: Optional[datetime] = None
     stop_loss: Optional[float] = None
     target: Optional[float] = None
@@ -159,6 +162,7 @@ class TradeResponse(BaseSchema):
     entry_price: float
     exit_price: Optional[float] = None
     last_price: Optional[float] = None
+    last_updated_at: Optional[datetime] = None
     entry_time: datetime
     exit_time: Optional[datetime] = None
     stop_loss: Optional[float] = None
@@ -178,6 +182,7 @@ class OptionStrategyLegCreate(BaseSchema):
     option_type: str  # CE, PE
     strike_price: float
     symbol: str
+    lots: int = Field(default=1, ge=1)  # ratio units of the strategy lot_size (1x2x1 -> 1, 2, 1)
     entry_premium: float
     target_premium: Optional[float] = None
     stop_loss_premium: Optional[float] = None
@@ -207,6 +212,7 @@ class OptionStrategyCreate(BaseSchema):
     max_profit: Optional[float] = None
     max_loss: Optional[float] = None
     risk_reward_ratio: Optional[float] = None
+    pop: Optional[float] = None
     breakeven_price: Optional[float] = None
     underlying_entry_price: float
     underlying_target_price: Optional[float] = None

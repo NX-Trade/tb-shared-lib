@@ -11,11 +11,27 @@ from sqlalchemy.orm import Session
 # internal
 from tb_utils.models import TradingSignal
 from tb_utils.models.signal import SignalCandidate
-from tb_utils.time import sql_ist_day_range
+from tb_utils.redis import get_redis
+from tb_utils.time import IST, now_ist, sql_ist_day_range
 from tb_utils.utils import get_instrument_map, resolve_instrument_id
 from tb_utils.utils.enums import InstrumentTypeEnum, SignalActionEnum, StrategyClusterEnum
 
 logger = logging.getLogger(__name__)
+
+SIGNALS_CACHE_VERSION_KEY = "signals:cache:version"
+SIGNALS_CACHE_TTL_SECONDS = 6 * 3600
+
+
+def bump_signals_cache_version(written: int = 1) -> None:
+    """Increment the shared signals cache version in Redis so backend polls refresh immediately."""
+    if written <= 0:
+        return
+    try:
+        client = get_redis()
+        client.incr(SIGNALS_CACHE_VERSION_KEY)
+        client.expire(SIGNALS_CACHE_VERSION_KEY, SIGNALS_CACHE_TTL_SECONDS)
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.debug("Could not bump signals cache version in Redis.", exc_info=True)
 
 
 def positive_price(val: Any) -> Optional[float]:
@@ -29,7 +45,36 @@ def positive_price(val: Any) -> Optional[float]:
         return None
 
 
-def persist_approved_signals(
+def resolve_levels(
+    action_val: str, entry_px: float, target_px: float, sl_px: float, dynamic_exit: bool = False
+) -> tuple[float, float]:
+    """The target and stop to store, filling what a signal left empty.
+
+    The table cannot hold an empty target, so a missing one used to be filled with entry +/- 2 % and
+    a missing stop with entry +/- 1.5 %. For most strategies that is a harmless default. For one
+    that exits dynamically (``dynamic_exit``, as STC does) it is not: the invented target was
+    shown, scored and armed as if it were a plan. Such a signal keeps its target at 0, meaning
+    none. A missing
+    stop is still filled, since every signal needs one.
+    """
+    if target_px <= 0 and not dynamic_exit:
+        if action_val == SignalActionEnum.BUY.value:
+            target_px = entry_px * 1.02
+        elif action_val in (SignalActionEnum.EXIT.value, SignalActionEnum.SELL.value):
+            target_px = entry_px * 0.98
+        else:
+            target_px = entry_px  # WATCH: no levels, the entry is its reference price
+    if sl_px <= 0:
+        if action_val == SignalActionEnum.BUY.value:
+            sl_px = entry_px * 0.985
+        elif action_val in (SignalActionEnum.EXIT.value, SignalActionEnum.SELL.value):
+            sl_px = entry_px * 1.015
+        else:
+            sl_px = entry_px
+    return max(target_px, 0.0), sl_px
+
+
+def persist_approved_signals(  # pylint: disable=too-many-locals
     db: Session,
     approved_signals: list[dict[str, Any] | SignalCandidate],
     source: str,
@@ -44,7 +89,7 @@ def persist_approved_signals(
 
     Args:
         db: Active SQLAlchemy database session.
-        approved_signals: List of signal dicts or SignalCandidate instances approved by EnsembleGate.
+        approved_signals: Signal dicts or SignalCandidate instances approved by EnsembleGate.
         source: Scanner source identifier (e.g. "delivery_scanner", "fno_scanner").
         as_of: Trade date of the scan.
         default_instrument_type: Fallback instrument type if not specified in candidate.
@@ -111,23 +156,13 @@ def persist_approved_signals(
             rejected += 1
             continue
 
-        target_px = float(s.get("target_price") or 0.0)
-        if target_px <= 0:
-            if action_val == SignalActionEnum.BUY.value:
-                target_px = entry_px * 1.02
-            elif action_val == SignalActionEnum.EXIT.value:
-                target_px = entry_px * 0.98
-            else:
-                target_px = entry_px
-
-        sl_px = float(s.get("stop_loss") or 0.0)
-        if sl_px <= 0:
-            if action_val == SignalActionEnum.BUY.value:
-                sl_px = entry_px * 0.985
-            elif action_val == SignalActionEnum.EXIT.value:
-                sl_px = entry_px * 1.015
-            else:
-                sl_px = entry_px
+        target_px, sl_px = resolve_levels(
+            action_val,
+            entry_px,
+            float(s.get("target_price") or 0.0),
+            float(s.get("stop_loss") or 0.0),
+            dynamic_exit=bool(s.get("dynamic_exit")),
+        )
 
         inst_type_val = s.get("instrument_type")
         if isinstance(inst_type_val, InstrumentTypeEnum):
@@ -152,6 +187,12 @@ def persist_approved_signals(
         elif isinstance(cluster_val, str):
             cluster_val = cluster_val.upper()
 
+        created_ts = (
+            dt.datetime.combine(as_of, dt.time(15, 45), tzinfo=IST)
+            if as_of < now_ist().date()
+            else None
+        )
+
         record = TradingSignal(
             instrument_id=inst_id,
             strategy_name=strategy_name,
@@ -174,12 +215,14 @@ def persist_approved_signals(
                 **s.get("metadata", {}),
             },
             is_executed=False,
+            **({"created_at": created_ts} if created_ts is not None else {}),
         )
         db.add(record)
         existing_keys.add(key)
         written += 1
 
     db.commit()
+    bump_signals_cache_version(written)
     logger.info(
         "Persisted %d signals for %s on %s (rejected=%d, duplicate=%d).",
         written,
@@ -191,4 +234,10 @@ def persist_approved_signals(
     return written
 
 
-__all__ = ["persist_approved_signals", "positive_price"]
+__all__ = [
+    "SIGNALS_CACHE_TTL_SECONDS",
+    "SIGNALS_CACHE_VERSION_KEY",
+    "bump_signals_cache_version",
+    "persist_approved_signals",
+    "positive_price",
+]

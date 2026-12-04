@@ -97,11 +97,30 @@ class Candle(Base, PostgresUpsertMixin):
 class OptionChain(Base, PostgresUpsertMixin):
     """Live option chain snapshots.
 
-    Not a hypertable, despite what this docstring claimed until 2026-09-20 —
-    ``timescaledb_information.hypertables`` was empty. Left as a plain table:
-    intraday rows are pruned to 5 days by ADR-005 (exempting the 15:30 golden
-    records), so it does not accumulate the volume that would justify
-    partitioning.
+    A TimescaleDB hypertable partitioned on ``ts`` in 7-day chunks
+    (``m1a2b3c4d5e6_option_chain_hypertable``). It was a plain table until
+    2026-10-19, justified by the 5-day intraday prune; once ADR-005 was amended
+    to forbid pruning, ~265k rows/day with no deletion made partitioning the
+    obvious call. The PK already leads with ``ts``, so no key change was needed.
+    Compression is *configured* but intentionally *not scheduled* — upserts into
+    compressed chunks are restricted and the EOD backfills write historical
+    rows. See the migration docstring before adding a policy.
+
+    The only remaining bound on row growth is the stored strike window
+    (``OPTION_CHAIN_STRIKES_LIMIT``, 20 each side — it is per-side, not a
+    total, so the table holds ``2 * limit + 1`` strikes). Widening it is now a
+    partitioning decision, not just a storage one.
+
+    Nothing in this table is ever deleted (ADR-005). The 5-day intraday prune
+    this docstring described until 2026-10-19 was removed: the live chain
+    endpoint has no history, so a deleted intraday snapshot is as unrecoverable
+    as an EOD one, and IV-rank style work needs the long series. Rows at
+    ``ts = 15:30:00`` IST are the EOD golden record — the row to read for an
+    end-of-day figure. Do not add a prune task or a retention policy here.
+
+    Greeks are columns on this table (``delta``/``gamma``/``theta``/``vega``/
+    ``implied_vol``), stored as Upstox publishes them per strike. There is no
+    separate Greeks table.
     """
 
     __tablename__ = "option_chain"
@@ -131,6 +150,46 @@ class OptionChain(Base, PostgresUpsertMixin):
     ask_qty = Column(Integer)
     underlying_value = Column(Numeric(14, 2))
     source = Column(String(10), nullable=False, default="NSE")
+
+
+class OptionOiSnapshot(Base, PostgresUpsertMixin):
+    """Whole-chain OI and volume totals per expiry, with the PCR and VIX at that moment.
+
+    ``option_chain`` stores only a window of strikes around spot
+    (``OPTION_CHAIN_STRIKES_LIMIT`` each side), so a PCR summed from it misses
+    the far strikes where a good deal of open interest sits. NSE publishes the
+    totals for the *entire* expiry alongside the strikes, and this table keeps
+    them — one small row per (snapshot, symbol, expiry) rather than one per
+    strike, so a true PCR is a single read with no aggregation.
+
+    ``pcr_oi`` and ``pcr_volume`` are stored rather than derived on read, as in
+    ``OptionDailyMetrics``: the ratio is what every consumer actually wants and
+    the divisor can be zero. ``vix`` is the India VIX reading at the same
+    timestamp — market-wide, so repeated across a snapshot's rows, but it makes
+    "PCR against VIX at this moment" (the euphoria rule) a single read, and it
+    is the only place intraday VIX is retained; ``india_vix`` keeps daily bars.
+
+    Written every 15 minutes in market hours by the option-chain collectors,
+    which already fetch this payload — no extra NSE request.
+    """
+
+    __tablename__ = "option_oi_snapshot"
+
+    ts = Column(DateTime(timezone=True), primary_key=True)
+    symbol = Column(String(30), primary_key=True)
+    expiry_date = Column(Date, primary_key=True)
+
+    total_call_oi = Column(BigInteger, nullable=False, default=0)
+    total_put_oi = Column(BigInteger, nullable=False, default=0)
+    total_call_volume = Column(BigInteger, nullable=False, default=0)
+    total_put_volume = Column(BigInteger, nullable=False, default=0)
+
+    pcr_oi = Column(Numeric(10, 4))
+    pcr_volume = Column(Numeric(10, 4))
+    # India VIX at this timestamp; NULL when the feed had not published one.
+    vix = Column(Numeric(10, 4))
+
+    source = Column(String(20), nullable=False, default="NSE")
 
 
 class IntradayCandle(Base, PostgresUpsertMixin):

@@ -59,6 +59,8 @@ class News(Base):
     source = Column(String(100), index=True)
     category = Column(String(50))
     symbols = Column(String(200))  # comma-separated
+    # Sector index symbols the item is about, comma-separated (see tb_utils.news_sectors).
+    sectors = Column(String(200))
     published_at = Column(DateTime(timezone=True), index=True)
     fetched_at = Column(DateTime(timezone=True), nullable=False, default=func.now())
 
@@ -86,7 +88,7 @@ class MarketBreadth(Base, PostgresUpsertMixin):
     __tablename__ = "market_breadth"
 
     ts = Column(DateTime(timezone=True), primary_key=True)
-    exchange = Column(String(10), primary_key=True, default="NSE")
+    exchange = Column(String(64), primary_key=True, default="NSE")
     advances = Column(Integer, nullable=False, default=0)
     declines = Column(Integer, nullable=False, default=0)
     unchanged = Column(Integer, nullable=False, default=0)

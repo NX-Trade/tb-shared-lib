@@ -106,7 +106,12 @@ def test_resolve_underlying_index_alias():
     db.query.return_value.filter.return_value.first.return_value = None
 
     # But get_instrument_map returns NIFTY50 instrument
-    mock_nifty50 = MagicMock(instrument_id=1001, symbol="NIFTY50", ib_symbol="NIFTY50")
+    mock_nifty50 = MagicMock(
+        instrument_id=1001,
+        symbol="NIFTY50",
+        upstox_symbol="NSE_INDEX|Nifty 50",
+        angelone_symbol="99926000",
+    )
     db.query.return_value.all.return_value = [mock_nifty50]
 
     inst_id = resolve_underlying_instrument_id(db, "NIFTY")
