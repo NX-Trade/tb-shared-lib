@@ -10,6 +10,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -154,4 +155,39 @@ class NewsEmbedding(Base):
         DateTime(timezone=True),
         nullable=False,
         default=func.now(),
+    )
+
+
+class WeeklyAiPostmortem(Base):
+    """Weekly AI Signal & Gatekeeper Post-Mortem report and human-reviewable proposals."""
+
+    __tablename__ = "weekly_ai_postmortem"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    week_start = Column(Date, nullable=False, index=True)
+    week_end = Column(Date, nullable=False, index=True)
+    regime_summary = Column(String(64), nullable=False)
+    sample_size = Column(Integer, nullable=False, default=0)
+    small_sample_warning = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+    executive_summary = Column(JSONB, nullable=False, default=list)
+    gatekeeper_calibration = Column(JSONB, nullable=False, default=dict)
+    scanner_diagnostics = Column(JSONB, nullable=False, default=list)
+    proposed_adjustments = Column(JSONB, nullable=False, default=list)
+    raw_metrics = Column(JSONB, nullable=False, default=dict)
+
+    status = Column(
+        String(20), nullable=False, default="PENDING_REVIEW", server_default="PENDING_REVIEW"
+    )
+    model = Column(String(64))
+    cost_inr = Column(Numeric(10, 4))
+    correlation_id = Column(String(36), index=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=func.now(),
+        index=True,
     )
