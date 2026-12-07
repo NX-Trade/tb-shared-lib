@@ -4,7 +4,7 @@ Stores weekly AI Signal & Gatekeeper Post-Mortem reports and human-reviewable
 prompt/threshold adjustment proposals generated every Friday after market close.
 
 Revision ID: z2a3b4c5d6f7
-Revises: z1a2b3c4d5f6
+Revises: c4d5e6f7a8b9
 Create Date: 2026-12-07 13:32:00.000000
 
 """
@@ -16,7 +16,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "z2a3b4c5d6f7"
-down_revision: Union[str, None] = "z1a2b3c4d5f6"
+down_revision: Union[str, None] = "c4d5e6f7a8b9"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
