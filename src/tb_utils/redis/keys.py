@@ -208,3 +208,8 @@ def get_ai_trade_plan_key(symbol: str) -> str:
 def get_weekly_postmortem_latest_key() -> str:
     """Latest weekly AI Signal & Gatekeeper Post-Mortem snapshot. TTL = 7 days."""
     return "ai:postmortem:latest"
+
+
+def get_skip_diagnostics_latest_key() -> str:
+    """Latest EOD AI Rejection & Skip Diagnostics summary. TTL = 2 days."""
+    return "ai:diagnostics:skips:latest"
