@@ -198,3 +198,13 @@ def get_stc_spread_exit_key(symbol: str, side: str) -> str:
     value carries the time it was set, so a spread opened after it ignores it.
     """
     return f"execution:stc_spread_exit:{symbol.strip().upper()}:{side.strip().upper()}"
+
+
+def get_ai_trade_plan_key(symbol: str) -> str:
+    """On-demand AI Trade Plan cache for Analysis Pro. TTL = 2 hours (7200s)."""
+    return f"ai:trade_plan:{symbol.strip().upper()}"
+
+
+def get_weekly_postmortem_latest_key() -> str:
+    """Latest weekly AI Signal & Gatekeeper Post-Mortem snapshot. TTL = 7 days."""
+    return "ai:postmortem:latest"
