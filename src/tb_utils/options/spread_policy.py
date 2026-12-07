@@ -72,10 +72,11 @@ class SpreadPolicy:  # pylint: disable=too-many-instance-attributes
     otm_only: bool = True
     strike_step_preference: tuple[int, ...] = (100, 50, 10, 5)
 
-    # India VIX regime routing for automated spreads:
-    # - India VIX >= 16: 2-leg Bull Call / Bear Put debit spread with R:R >= 1:2 (2.0)
-    # - India VIX < 16:  3-leg 1:2:1 Bull Call / Bear Put ratio spread with R:R >= 1:3 (3.0)
+    # Volatility routing for automated spreads:
+    # - Index (NIFTY): India VIX >= 16 -> 2-leg (R:R >= 1:2); < 16 -> 1:2:1 ratio (R:R >= 1:3)
+    # - Stock: ATM straddle / spot > 7% -> 2-leg (R:R >= 1:2); <= 7% -> 1:2:1 ratio (R:R >= 1:3)
     vix_high_threshold: float = 16.0
+    stock_high_straddle_pct: float = 7.0
     vix_high_min_reward_risk: float = 2.0
     vix_low_ratio_min_reward_risk: float = 3.0
     ratio_long_wing_delta: Band = (0.05, 0.20)
