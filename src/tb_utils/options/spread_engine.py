@@ -72,7 +72,7 @@ class Frame:  # pylint: disable=too-many-instance-attributes
     action: str
     now: dt.datetime
     policy: SpreadPolicy
-    chooser: StructureChooser
+    chooser: Optional[StructureChooser]
     expiry: Optional[dt.date] = None
     dte: int = 0
     days: float = 0.0  # fractional days to the expiry close
@@ -178,6 +178,18 @@ def _measure_volatility(frame: Frame) -> Frame | SpreadResult:
 
 
 def _choose_structure(frame: Frame) -> Frame | SpreadResult:
+    if frame.chooser is None:
+        return replace(
+            frame,
+            structure=choose_vix_spread(
+                frame.action,
+                frame.regime,
+                frame.policy,
+                india_vix=frame.india_vix,
+                is_index=frame.chain.is_index,
+                straddle_pct=frame.straddle_pct,
+            ),
+        )
     return replace(frame, structure=frame.chooser(frame.action, frame.regime, frame.policy))
 
 
@@ -255,6 +267,17 @@ def _hedge_ratio(legs: tuple[SpreadLeg, ...]) -> float:
     return paid / taken if taken > 0 else 0.0
 
 
+def _is_high_vol_vertical(frame: Frame, spec_key: str) -> bool:
+    """True when a 2-leg debit vertical was selected under high index VIX or high stock straddle."""
+    if spec_key not in ("bull_call_spread", "bear_put_spread"):
+        return False
+    if frame.chain.is_index:
+        return frame.india_vix is not None and frame.india_vix >= frame.policy.vix_high_threshold
+    return (
+        frame.straddle_pct is not None and frame.straddle_pct > frame.policy.stock_high_straddle_pct
+    )
+
+
 def _evaluate_one(
     frame: Frame, candidate: Candidate
 ) -> tuple[Optional[Spread], Optional[Rejection]]:
@@ -292,11 +315,7 @@ def _evaluate_one(
     min_rr: Optional[float] = None
     if spec.key.endswith("_ratio_121"):
         min_rr = frame.policy.vix_low_ratio_min_reward_risk
-    elif (
-        frame.india_vix is not None
-        and frame.india_vix >= frame.policy.vix_high_threshold
-        and spec.key in ("bull_call_spread", "bear_put_spread")
-    ):
+    elif _is_high_vol_vertical(frame, spec.key):
         min_rr = frame.policy.vix_high_min_reward_risk
 
     facts = CandidateFacts(
@@ -422,17 +441,19 @@ def build_vix_spread(
     india_vix: Optional[float] = None,
     policy: SpreadPolicy = SpreadPolicy(),  # noqa: B008 - frozen, so safe as a default
 ) -> SpreadResult:
-    """Build an OTM-only, clean-strike spread routed by India VIX.
+    """Build an OTM-only spread routed by India VIX (indices) or ATM straddle % (stocks).
 
-    - India VIX >= 16 (or unavailable): 2-leg Bull Call / Bear Put spread (R:R >= 1:2).
-    - India VIX < 16:  3-leg 1:2:1 Bull Call / Bear Put ratio spread (R:R >= 1:3).
+    - Index (NIFTY): India VIX >= 16 (or unavailable) -> 2-leg vertical (R:R >= 1:2);
+      VIX < 16 -> 1:2:1 ratio (R:R >= 1:3).
+    - Stock: (ATM Straddle / Stock price) > 7% -> 2-leg vertical (R:R >= 1:2);
+      <= 7% -> 1:2:1 ratio (R:R >= 1:3).
     """
     frame: Frame | SpreadResult = Frame(
         fresh,
         (action or "").upper(),
         now,
         policy,
-        lambda a, r, p: choose_vix_spread(a, r, p, india_vix=india_vix),
+        None,
         india_vix=india_vix,
     )
     for stage in PIPELINE:

@@ -77,7 +77,9 @@ class StructureSpec:
 
 
 def _reward_risk_rule(facts: CandidateFacts, policy: SpreadPolicy) -> Optional[Rejection]:
-    return check_reward_risk(facts.reward_risk, facts.regime, policy, min_override=facts.min_reward_risk)
+    return check_reward_risk(
+        facts.reward_risk, facts.regime, policy, min_override=facts.min_reward_risk
+    )
 
 
 def _credit_rule(facts: CandidateFacts, policy: SpreadPolicy) -> Optional[Rejection]:
@@ -93,7 +95,7 @@ def _pop_rule(family: str) -> CandidateRule:
 
 
 def strike_step_tier(spread: Spread, steps: tuple[int, ...] = (100, 50, 10, 5)) -> int:
-    """Rank spreads by the largest clean round-number multiple shared by all legs (100 > 50 > 10 > 5)."""
+    """Rank spreads by the largest clean round-number multiple shared by all legs."""
     strikes = [leg.strike for leg in spread.legs]
     for idx, step in enumerate(steps):
         if all(abs(k - round(k / step) * step) < 1e-6 for k in strikes):
@@ -103,13 +105,25 @@ def strike_step_tier(spread: Spread, steps: tuple[int, ...] = (100, 50, 10, 5)) 
 
 def _least_risk_first(spread: Spread) -> tuple:
     """In-band candidates first, then cleanest strike multiple, then least rupee risk."""
-    return (spread.delta_miss > 0, strike_step_tier(spread), spread.max_loss, -spread.pop, spread.delta_miss)
+    return (
+        spread.delta_miss > 0,
+        strike_step_tier(spread),
+        spread.max_loss,
+        -spread.pop,
+        spread.delta_miss,
+    )
 
 
 def _richest_credit_first(spread: Spread) -> tuple:
     """In-band candidates first, then richest credit, then cleanest strike multiple."""
     credit_yield = spread.net_premium / (spread.width * spread.lot_size)
-    return (spread.delta_miss > 0, -credit_yield, strike_step_tier(spread), spread.max_loss, spread.delta_miss)
+    return (
+        spread.delta_miss > 0,
+        -credit_yield,
+        strike_step_tier(spread),
+        spread.max_loss,
+        spread.delta_miss,
+    )
 
 
 # ── The four verticals ───────────────────────────────────────────────────────
@@ -175,11 +189,23 @@ def choose_vix_spread(
     regime: str,
     policy: SpreadPolicy,
     india_vix: Optional[float] = None,
+    *,
+    is_index: bool = True,
+    straddle_pct: Optional[float] = None,
 ) -> StructureSpec:
-    """Select 2-leg debit vertical (VIX >= 16) or 3-leg 1:2:1 ratio spread (VIX < 16)."""
+    """Select 2-leg debit vertical or 3-leg 1:2:1 ratio spread.
+
+    - Index (e.g. NIFTY): India VIX >= 16 -> 2-leg vertical; VIX < 16 -> 1:2:1 ratio spread.
+    - Stock: (ATM Straddle / Stock price) > 7% -> 2-leg vertical; <= 7% -> 1:2:1 ratio spread.
+    """
     del regime
     bullish = action == BUY
-    if india_vix is not None and india_vix < policy.vix_high_threshold:
+    use_ratio = (
+        (india_vix is not None and india_vix < policy.vix_high_threshold)
+        if is_index
+        else (straddle_pct is not None and straddle_pct <= policy.stock_high_straddle_pct)
+    )
+    if use_ratio:
         return _ratio_121(
             "bull_call_ratio_121" if bullish else "bear_put_ratio_121",
             "CE" if bullish else "PE",
