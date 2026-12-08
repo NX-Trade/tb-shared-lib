@@ -444,8 +444,9 @@ def _vertical_ideas(  # pylint: disable=too-many-locals
     a minimum credit, a minimum probability of profit, per-leg liquidity) can never be met. The
     same engine that builds the STC spreads now builds these, so the Option Builder and the
     auto-trader follow one rule set. A vertical the rules refuse is reported as a rejection with
-    the reason, never drawn at 1:1 to fill the list. The generic ``min_reward_risk`` floor does
-    not apply to it, because the engine's own floor is the rule.
+    the reason, never drawn at 1:1 to fill the list. Since 9897a83 (2026-12-01) the generic
+    ``min_reward_risk`` floor applies to verticals as well, on top of the engine's own rules: at the
+    default 1:4 a debit vertical (about 1:3) and a credit vertical are both hidden and counted.
     """
     # Imported here: the engine imports this module for Quote and Skip.
     from tb_utils.options.spread_engine import (  # pylint: disable=import-outside-toplevel
