@@ -11,6 +11,7 @@ from tb_utils.broker.upstox_instruments import (
     reset_upstox_circuit_breaker,
     resolve_near_month_future,
     resolve_upstox_instrument_key,
+    select_futures_contracts,
 )
 
 
@@ -238,3 +239,31 @@ def test_near_month_future_rolls_after_expiry():
     )
     assert resolve_near_month_future(cache, "BANKNIFTY", dt.date(2026, 12, 8)) is None
     assert resolve_near_month_future(None, "NIFTY", dt.date(2026, 12, 8)) is None
+
+
+def _fut(sym, key, y, m, d, seg="NSE_FO", kind="FUT"):
+    ist_midnight = dt.datetime(y, m, d, 14, 30, tzinfo=dt.UTC)  # 20:00 IST on expiry day
+    return {
+        "segment": seg, "instrument_type": kind, "underlying_symbol": sym, "instrument_key": key,
+        "expiry": int(ist_midnight.timestamp() * 1000), "lot_size": 75,
+        "trading_symbol": f"{sym} FUT", "underlying_key": f"NSE_INDEX|{sym}",
+    }  # fmt: skip
+
+
+def test_select_futures_keeps_the_two_nearest_unexpired_per_underlying():
+    items = [
+        _fut("NIFTY", "K_NOV", 2026, 11, 25),
+        _fut("NIFTY", "K_FEB", 2027, 2, 23),
+        _fut("NIFTY", "K_DEC", 2026, 12, 29),
+        _fut("NIFTY", "K_JAN", 2027, 1, 25),
+        _fut("TCS", "T_DEC", 2026, 12, 29),
+        _fut("TCS", "T_OPT", 2026, 12, 29, kind="CE"),
+        _fut("TCS", "T_BSE", 2026, 12, 29, seg="BSE_FO"),
+    ]
+    picked = select_futures_contracts(items, dt.date(2026, 12, 8))
+    assert [(c["symbol"], c["instrument_key"], c["expiry"]) for c in picked] == [
+        ("NIFTY", "K_DEC", "2026-12-29"),
+        ("NIFTY", "K_JAN", "2027-01-25"),
+        ("TCS", "T_DEC", "2026-12-29"),
+    ]
+    assert picked[0]["lot_size"] == 75 and picked[0]["underlying_key"] == "NSE_INDEX|NIFTY"
