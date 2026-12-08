@@ -116,3 +116,13 @@ def test_resolve_underlying_index_alias():
 
     inst_id = resolve_underlying_instrument_id(db, "NIFTY")
     assert inst_id == 1001
+
+
+def test_a_hyphenated_underlying_is_still_an_option():
+    """BAJAJ-AUTO options were parsed as an equity; Upstox resolved them to an NSE_EQ key."""
+    parsed = parse_trading_symbol("BAJAJ-AUTO26SEP11300PE")
+    assert parsed.option_type == "PE"
+    assert parsed.underlying_symbol == "BAJAJ-AUTO"
+    assert parsed.strike_price == 11300.0
+    assert parse_trading_symbol("BAJAJ-AUTO26SEPFUT").underlying_symbol == "BAJAJ-AUTO"
+    assert parse_trading_symbol("BAJAJ-AUTO").option_type is None
