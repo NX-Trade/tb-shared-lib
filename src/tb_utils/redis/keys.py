@@ -213,3 +213,13 @@ def get_weekly_postmortem_latest_key() -> str:
 def get_skip_diagnostics_latest_key() -> str:
     """Latest EOD AI Rejection & Skip Diagnostics summary. TTL = 2 days."""
     return "ai:diagnostics:skips:latest"
+
+
+def get_futures_contracts_key() -> str:
+    """Today's near- and next-month futures (Upstox keys, expiry, lot size), refreshed pre-open."""
+    return "upstox:futures:contracts"
+
+
+def get_futures_intraday_lock_key() -> str:
+    """Lock held while one futures_intraday collection run is in flight."""
+    return "upstox:futures:lock"

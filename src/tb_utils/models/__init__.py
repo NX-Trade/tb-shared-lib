@@ -21,6 +21,7 @@ from .corporate_event import (
 from .fundamental_data import FundamentalData
 from .fundamental_universe import FundamentalUniverse
 from .historical_data import (
+    FuturesIntraday,
     HistoricalEquityData,
     HistoricalIndexData,
     IntradayCandle,
@@ -87,6 +88,7 @@ __all__ = [
     "HistoricalIndexData",
     "IntradayCandle",
     "OptionChain",
+    "FuturesIntraday",
     "OptionDailyMetrics",
     "OptionOiSnapshot",
     "Instrument",
