@@ -17,6 +17,7 @@ not from a chain.
 
 import datetime as dt
 import json
+from collections.abc import Mapping
 from typing import Any, Optional
 
 from tb_utils.options.ideas import ChainData, Quote
@@ -108,6 +109,7 @@ def load_fresh_chain(
     requested_at: dt.datetime,
     lot_size: int,
     is_index: bool = False,
+    month_lots: Optional[Mapping[str, int]] = None,
 ) -> FreshChain:
     """The snapshot as a :class:`FreshChain`, or an exception saying why there is none.
 
@@ -129,7 +131,15 @@ def load_fresh_chain(
         raise ChainUnavailable(f"the stored chain for {symbol} has no spot price")
     if not quotes:
         raise ChainUnavailable(f"the stored chain for {symbol} has no quotes")
-    chain = ChainData(symbol.strip().upper(), fetched_at, spot, lot_size, is_index, quotes)
+    chain = ChainData(
+        symbol.strip().upper(),
+        fetched_at,
+        spot,
+        lot_size,
+        is_index,
+        quotes,
+        month_lots=dict(month_lots or {}),
+    )
     return FreshChain(chain, requested_at)  # raises StaleChainError if it predates the request
 
 

@@ -34,7 +34,7 @@ slippage, reachability, and negative EV at the view when there is one) → score
 import datetime as dt
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
@@ -123,6 +123,17 @@ class ChainData:
     is_index: bool
     quotes: Sequence[Quote]
     sigma: Optional[Sigma] = None  # EWMA volatility of the underlying; IV is used when None
+    # Lot per contract month (``YYYY-MM``) where NSE lists different ones; else ``lot_size``.
+    month_lots: Mapping[str, int] = field(default_factory=dict)
+
+    def lot_for(self, expiry: dt.date) -> int:
+        """The lot of the contract expiring on ``expiry``: its month's figure, else ``lot_size``."""
+        return int(self.month_lots.get(f"{expiry.year:04d}-{expiry.month:02d}") or self.lot_size)
+
+    def for_expiry(self, expiry: dt.date) -> "ChainData":
+        """This chain with ``lot_size`` set to ``expiry``'s lot."""
+        lot = self.lot_for(expiry)
+        return self if lot == self.lot_size else replace(self, lot_size=lot)
 
 
 @dataclass(frozen=True)
@@ -333,8 +344,8 @@ def _build_context(
     strikes = sorted({q.strike for q in quotes})
     tilt = view_tilt(chain.spot, view.target, view.conviction) if view else None
     context = _Context(
-        view, horizon_days, chain, config, now, expiry, (expiry - today).days, days, atm_iv,
-        sigma_move, strikes, by_key, tilt, iv_rank,
+        view, horizon_days, chain.for_expiry(expiry), config, now, expiry,
+        (expiry - today).days, days, atm_iv, sigma_move, strikes, by_key, tilt, iv_rank,
     )  # fmt: skip
     return context, None
 

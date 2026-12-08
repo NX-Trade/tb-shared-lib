@@ -90,7 +90,9 @@ class Frame:  # pylint: disable=too-many-instance-attributes
 
     @property
     def chain(self):
-        return self.fresh.chain
+        """The chain, with the chosen expiry's lot once one is picked (months can differ)."""
+        chain = self.fresh.chain
+        return chain.for_expiry(self.expiry) if self.expiry is not None else chain
 
     def skip(self, code: str, message: str) -> SpreadResult:
         """A final result that carries everything learned so far."""
