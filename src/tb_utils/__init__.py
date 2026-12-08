@@ -5,7 +5,7 @@ PostgreSQL/TimescaleDB data handling, SQLAlchemy model management,
 Pydantic schema validation, and external API integration.
 """
 
-__version__ = "1.63"
+__version__ = "1.64"
 
 from .broker.base import (
     BrokerAdapter,
