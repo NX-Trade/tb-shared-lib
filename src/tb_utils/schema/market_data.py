@@ -185,24 +185,6 @@ class MarketBreadthLiveResponse(BaseSchema):
     updated_at: datetime
 
 
-class DerivativeTickResponse(BaseSchema):
-    """Response schema for high-frequency tick data."""
-
-    id: int
-    timestamp: datetime
-    symbol: str
-    contract_type: str
-    strike: Optional[float] = None
-    expiry: date
-    price: Optional[float] = None
-    bid: Optional[float] = None
-    ask: Optional[float] = None
-    volume: Optional[int] = None
-    open_interest: Optional[int] = None
-    implied_vol: Optional[float] = None
-    created_at: datetime
-
-
 class BlockDealResponse(BaseSchema):
     id: int
     date: date

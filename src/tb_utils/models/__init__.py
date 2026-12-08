@@ -10,19 +10,17 @@ from tb_utils.utils.enums import (
 
 from .account import ClientAccount
 from .account_strategy_subscription import AccountStrategySubscription
-from .agent import AgentVerdict, NewsEmbedding, WeeklyAiPostmortem
+from .agent import AgentVerdict, WeeklyAiPostmortem
 from .base import Base, PostgresUpsertMixin
 from .broker import Broker, BrokerHealthLog, ExternalApiRequest
 from .corporate_event import (
     CorporateAnnouncement,
     CorporateEvent,
-    CorporateSentiment,
     TradingHoliday,
 )
 from .fundamental_data import FundamentalData
 from .fundamental_universe import FundamentalUniverse
 from .historical_data import (
-    Candle,
     HistoricalEquityData,
     HistoricalIndexData,
     IntradayCandle,
@@ -37,7 +35,6 @@ from .market_data import (
     BlockDeal,
     BulkDeal,
     DeliveryData,
-    DerivativeTick,
     FiiDii,
     FuturesOI,
     IndexYield,
@@ -57,7 +54,7 @@ from .nse_reference import (
 )
 from .platform_setting import PlatformSetting, PlatformSettingHistory
 from .signal import SignalCandidate
-from .system import RegimeLog, SystemCommand, SystemLog, SystemMetric, TaskLog, WatchlistFocus
+from .system import RegimeLog, SystemLog, SystemMetric, TaskLog
 from .trading import (
     ExecutionAttempt,
     ExecutionPlan,
@@ -76,7 +73,6 @@ __all__ = [
     "ClientAccount",
     "AccountStrategySubscription",
     "AgentVerdict",
-    "NewsEmbedding",
     "WeeklyAiPostmortem",
     "Nifty500AsOfDate",
     "Base",
@@ -86,11 +82,9 @@ __all__ = [
     "ExternalApiRequest",
     "CorporateEvent",
     "CorporateAnnouncement",
-    "CorporateSentiment",
     "TradingHoliday",
     "HistoricalEquityData",
     "HistoricalIndexData",
-    "Candle",
     "IntradayCandle",
     "OptionChain",
     "OptionDailyMetrics",
@@ -98,7 +92,6 @@ __all__ = [
     "Instrument",
     "FiiDii",
     "MarketBreadth",
-    "DerivativeTick",
     "News",
     "BlockDeal",
     "BulkDeal",
@@ -114,12 +107,10 @@ __all__ = [
     "IndexOutlook",
     "PlatformSetting",
     "PlatformSettingHistory",
-    "SystemCommand",
     "SystemLog",
     "SystemMetric",
     "TaskLog",
     "RegimeLog",
-    "WatchlistFocus",
     "OptionStrategySignal",
     "OptionExecutionLeg",
     "OptionStrategyExecution",

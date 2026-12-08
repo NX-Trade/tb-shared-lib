@@ -43,7 +43,6 @@ class TestSharedLibImports(unittest.TestCase):
             "SessionLocal",
             "Base",
             "Instrument",
-            "Candle",
             "OptionChain",
             "News",
             "NxTradeError",
