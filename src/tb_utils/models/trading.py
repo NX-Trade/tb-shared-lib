@@ -563,3 +563,45 @@ class OptionExecutionLeg(Base, PostgresUpsertMixin):
     last_price = Column(Numeric(14, 4), nullable=True)
 
     execution = relationship("OptionStrategyExecution", back_populates="legs")
+
+
+class ExecutionAttempt(Base):
+    """One row per (signal, account) attempt to trade, and per broker refusal after it.
+
+    Answers "why didn't this signal trade on this account?" A signal used to be marked
+    EXECUTED as soon as it was dispatched, the skip reason was a single key on the signal's
+    metadata (overwritten by the next account), and several paths recorded nothing at all:
+    signals 1266/1267 on 2026-12-08 show EXECUTED with no order and no reason.
+
+    stage   where it ended: GATE (timeframe, short, subscription, breaker, correlation),
+            SIZING, CLAIM, BROKER (entry order), STOP (protective order), RECONCILE
+    outcome PLACED | SKIPPED | REJECTED | ERROR
+    code    a short machine code (CIRCUIT_TRIPPED, REJECTED_SIZING, BROKER_REJECTED,
+            STOP_REJECTED, NO_PRICE, ...); reason is the human/broker text.
+
+    Append-only: written by tb-trade-engine, read by tb-backend for the UI.
+    """
+
+    __tablename__ = "execution_attempt"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=func.now(), server_default=func.now()
+    )
+    signal_id = Column(Integer, ForeignKey("trading_signal.signal_id"), nullable=True)
+    account_id = Column(Integer, ForeignKey("client_account.account_id"), nullable=True)
+    order_id = Column(Integer, ForeignKey("trading_order.order_id"), nullable=True)
+    strategy_name = Column(String(50), nullable=True)
+    symbol = Column(String(60), nullable=True)
+    side = Column(String(4), nullable=True)
+    stage = Column(String(16), nullable=False)
+    outcome = Column(String(10), nullable=False)
+    code = Column(String(40), nullable=False)
+    reason = Column(Text, nullable=True)
+    details = Column(JSON, nullable=True)
+
+    __table_args__ = (
+        Index("ix_execution_attempt_created_at", "created_at"),
+        Index("ix_execution_attempt_signal_account", "signal_id", "account_id"),
+        Index("ix_execution_attempt_account_created", "account_id", "created_at"),
+    )

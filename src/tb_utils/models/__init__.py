@@ -59,6 +59,7 @@ from .platform_setting import PlatformSetting, PlatformSettingHistory
 from .signal import SignalCandidate
 from .system import RegimeLog, SystemCommand, SystemLog, SystemMetric, TaskLog, WatchlistFocus
 from .trading import (
+    ExecutionAttempt,
     ExecutionPlan,
     Holding,
     OptionExecutionLeg,
@@ -125,6 +126,7 @@ __all__ = [
     "OptionStrategyLeg",
     "Holding",
     "Trade",
+    "ExecutionAttempt",
     "ExecutionPlan",
     "TradingOrder",
     "TradingSignal",
