@@ -85,19 +85,6 @@ class HistoricalIndexDataResponse(BaseSchema):
         return self
 
 
-class CandleResponse(BaseSchema):
-    ts: datetime
-    symbol: str
-    timeframe: str
-    open: float
-    high: float
-    low: float
-    close: float
-    volume: int
-    vwap: Optional[float] = None
-    source: str
-
-
 class OptionChainResponse(BaseSchema):
     ts: datetime
     symbol: str

@@ -52,12 +52,3 @@ class RegimeLogResponse(BaseSchema):
     state_probability: list[float]
     confidence: Optional[float] = None
     created_at: datetime
-
-
-class WatchlistFocusResponse(BaseSchema):
-    timestamp: datetime
-    symbol: str
-    xgboost_prob: float
-    technical_score: Optional[float] = None
-    features_json: Optional[dict[str, Any]] = None
-    created_at: datetime

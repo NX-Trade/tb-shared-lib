@@ -5,7 +5,7 @@ PostgreSQL/TimescaleDB data handling, SQLAlchemy model management,
 Pydantic schema validation, and external API integration.
 """
 
-__version__ = "1.63"
+__version__ = "1.64"
 
 from .broker.base import (
     BrokerAdapter,
@@ -42,11 +42,9 @@ from .models import (
     Broker,
     BrokerHealthLog,
     BulkDeal,
-    Candle,
     ClientAccount,
     CorporateEvent,
     DeliveryData,
-    DerivativeTick,
     ExternalApiRequest,
     FiiDii,
     FnoExpiry,
@@ -78,7 +76,6 @@ from .models import (
     TradingHoliday,
     TradingOrder,
     TradingSignal,
-    WatchlistFocus,
 )
 from .options import ResolvedContract, resolve_option_contract
 from .persistence import persist_approved_signals
@@ -89,11 +86,9 @@ from .schema import (
     BrokerHealthLogResponse,
     BrokerResponse,
     BulkDealResponse,
-    CandleResponse,
     CorporateEventResponse,
     DeliveryDataResponse,
     DerivativeMetricsResponse,
-    DerivativeTickResponse,
     ExternalApiRequestCreate,
     ExternalApiRequestResponse,
     FiiDiiResponse,
@@ -138,7 +133,6 @@ from .schema import (
     TradingOrderResponse,
     TradingSignalCreate,
     TradingSignalResponse,
-    WatchlistFocusResponse,
 )
 from .telegram import (
     TelegramChannel,
@@ -230,10 +224,8 @@ __all__ = [
     "Broker",
     "BrokerHealthLog",
     "BulkDeal",
-    "Candle",
     "ClientAccount",
     "CorporateEvent",
-    "DerivativeTick",
     "ExternalApiRequest",
     "FiiDii",
     "FnoExpiry",
@@ -271,7 +263,6 @@ __all__ = [
     "ParticipantOI",
     "DeliveryData",
     "RegimeLog",
-    "WatchlistFocus",
     "OptionStrategySignal",
     "OptionExecutionLeg",
     "OptionStrategyExecution",
@@ -286,7 +277,6 @@ __all__ = [
     "TradingHolidayResponse",
     "HistoricalEquityDataResponse",
     "HistoricalIndexDataResponse",
-    "CandleResponse",
     "OptionChainResponse",
     "OptionChainAnalysisResponse",
     "OptionChainMetrics",
@@ -305,7 +295,6 @@ __all__ = [
     "MarketBreadthLiveResponse",
     "Nifty500SmaBreadthResponse",
     "DerivativeMetricsResponse",
-    "DerivativeTickResponse",
     "SpotPriceResponse",
     "NewsResponse",
     "NewsCreate",
@@ -324,7 +313,6 @@ __all__ = [
     "SystemLogResponse",
     "TaskLogSchema",
     "RegimeLogResponse",
-    "WatchlistFocusResponse",
     "TradingSignalCreate",
     "TradingSignalResponse",
     "TradingOrderCreate",
