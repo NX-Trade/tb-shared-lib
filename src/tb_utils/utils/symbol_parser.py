@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 # Option: SYMBOLYYMONSTRIKEPE/CE  e.g. SONACOMS26SEP820CE, NIFTY26SEP24000PE
 # The underlying may be truncated by the exchange (SONACOMSTAR → SONACOMS).
 _OPTION_RE = re.compile(
-    r"^(?P<underlying>[A-Z0-9_&]+?)"  # underlying (greedy-reluctant)
+    r"^(?P<underlying>[A-Z0-9_&-]+?)"  # underlying (greedy-reluctant)
     r"(?P<yy>\d{2})"  # 2-digit year
     r"(?P<mon>[A-Z]{3})"  # 3-letter month
     r"(?P<strike>\d+(?:\.\d+)?)"  # strike price
@@ -45,7 +45,7 @@ _OPTION_RE = re.compile(
 
 # Future: SYMBOLYYMONTHFUT  e.g. NIFTY26SEPFUT, RELIANCE26OCTFUT
 _FUTURE_RE = re.compile(
-    r"^(?P<underlying>[A-Z0-9_&]+?)"
+    r"^(?P<underlying>[A-Z0-9_&-]+?)"
     r"(?P<yy>\d{2})"
     r"(?P<mon>[A-Z]{3})"
     r"FUT$",
@@ -55,7 +55,7 @@ _FUTURE_RE = re.compile(
 # Weekly Option: SYMBOLYYMDDSTRIKEPE/CE  e.g. NIFTY2692223400PE, BANKNIFTY26O0851000CE
 # Month: 1-9 for Jan-Sep, O for Oct, N for Nov, D for Dec
 _WEEKLY_OPTION_RE = re.compile(
-    r"^(?P<underlying>[A-Z0-9_&]+?)"
+    r"^(?P<underlying>[A-Z0-9_&-]+?)"
     r"(?P<yy>\d{2})"
     r"(?P<m>[1-9OND])"
     r"(?P<dd>\d{2})"
