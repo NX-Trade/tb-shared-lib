@@ -5,7 +5,7 @@ PostgreSQL/TimescaleDB data handling, SQLAlchemy model management,
 Pydantic schema validation, and external API integration.
 """
 
-__version__ = "1.66"
+__version__ = "1.67"
 
 from .broker.base import (
     BrokerAdapter,
@@ -172,7 +172,12 @@ from .utils.enums import (
     StrategyClusterEnum,
     TimeframeEnum,
 )
-from .utils.fno_buildup import FNO_BUILDUP_QUERY, categorize_fno_buildup
+from .utils.fno_buildup import (
+    FNO_BUILDUP_QUERY,
+    OIBuildupEnum,
+    categorize_fno_buildup,
+    classify_oi_buildup,
+)
 
 __all__ = [
     # Version
@@ -329,6 +334,8 @@ __all__ = [
     # F&O Buildup Utilities
     "FNO_BUILDUP_QUERY",
     "categorize_fno_buildup",
+    "classify_oi_buildup",
+    "OIBuildupEnum",
     # Telegram Utilities
     "TelegramChannel",
     "TelegramNotifier",

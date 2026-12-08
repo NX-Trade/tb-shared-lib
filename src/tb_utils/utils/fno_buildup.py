@@ -1,4 +1,38 @@
-"""F&O Buildup Scanner utilities."""
+"""F&O build-up: the four price / open-interest states and the one rule that assigns them."""
+
+from enum import StrEnum
+from typing import Optional
+
+
+class OIBuildupEnum(StrEnum):
+    """Price and open interest moving together.
+
+    A ``str`` enum: equal to the plain values already stored.
+    """
+
+    LONG_BUILDUP = "LONG_BUILDUP"  # price up, OI up: fresh longs
+    SHORT_BUILDUP = "SHORT_BUILDUP"  # price down, OI up: fresh shorts
+    SHORT_COVERING = "SHORT_COVERING"  # price up, OI down: shorts closing
+    LONG_UNWINDING = "LONG_UNWINDING"  # price down, OI down: longs closing
+
+    @property
+    def label(self) -> str:
+        """Display form, e.g. "Long Buildup"."""
+        return self.value.replace("_", " ").title()
+
+    @property
+    def is_bullish(self) -> bool:
+        return self in (OIBuildupEnum.LONG_BUILDUP, OIBuildupEnum.SHORT_COVERING)
+
+
+def classify_oi_buildup(price_change: float, oi_change: float) -> Optional[OIBuildupEnum]:
+    """The build-up state for a change in price and in OI; None when either did not move."""
+    if price_change == 0 or oi_change == 0:
+        return None
+    if price_change > 0:
+        return OIBuildupEnum.LONG_BUILDUP if oi_change > 0 else OIBuildupEnum.SHORT_COVERING
+    return OIBuildupEnum.SHORT_BUILDUP if oi_change > 0 else OIBuildupEnum.LONG_UNWINDING
+
 
 FNO_BUILDUP_QUERY = """
 WITH LatestDates AS (
@@ -64,10 +98,7 @@ ORDER BY ABS(CASE WHEN ym.total_oi > 0 THEN ((tm.total_oi - ym.total_oi) / ym.to
 
 def categorize_fno_buildup(rows) -> dict:
     """Group stock rows into buildup categories and sort them by significance."""
-    long_buildup = []
-    short_buildup = []
-    long_unwinding = []
-    short_covering = []
+    groups: dict[OIBuildupEnum, list[dict]] = {state: [] for state in OIBuildupEnum}
 
     for row in rows:
         symbol = str(row.symbol)
@@ -84,28 +115,24 @@ def categorize_fno_buildup(rows) -> dict:
             "oi_change": oi_change,
         }
 
-        if p_change > 0 and oi_change > 0:
-            stock_data["buildup_type"] = "Long Buildup"
-            long_buildup.append(stock_data)
-        elif p_change < 0 and oi_change > 0:
-            stock_data["buildup_type"] = "Short Buildup"
-            short_buildup.append(stock_data)
-        elif p_change < 0 and oi_change < 0:
-            stock_data["buildup_type"] = "Long Unwinding"
-            long_unwinding.append(stock_data)
-        elif p_change > 0 and oi_change < 0:
-            stock_data["buildup_type"] = "Short Covering"
-            short_covering.append(stock_data)
+        state = classify_oi_buildup(p_change, oi_change)
+        if state is not None:
+            stock_data["buildup_type"] = state.label
+            groups[state].append(stock_data)
 
     # Sort candidates
-    long_buildup.sort(key=lambda x: x["oi_change"], reverse=True)
-    short_buildup.sort(key=lambda x: x["oi_change"], reverse=True)
-    long_unwinding.sort(key=lambda x: x["oi_change"])  # most negative first
-    short_covering.sort(key=lambda x: x["oi_change"])  # most negative first
-
-    return {
-        "long_buildup": long_buildup,
-        "short_buildup": short_buildup,
-        "long_unwinding": long_unwinding,
-        "short_covering": short_covering,
-    }
+    for (
+        state,
+        rows_,
+    ) in groups.items():  # OI build-ups: biggest rise first; unwinding / covering: biggest fall
+        rows_.sort(
+            key=lambda x: x["oi_change"],
+            reverse=state in (OIBuildupEnum.LONG_BUILDUP, OIBuildupEnum.SHORT_BUILDUP),
+        )
+    order = (
+        OIBuildupEnum.LONG_BUILDUP,
+        OIBuildupEnum.SHORT_BUILDUP,
+        OIBuildupEnum.LONG_UNWINDING,
+        OIBuildupEnum.SHORT_COVERING,
+    )
+    return {state.value.lower(): groups[state] for state in order}
