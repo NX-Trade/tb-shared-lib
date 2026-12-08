@@ -76,24 +76,6 @@ class HistoricalIndexData(Base, PostgresUpsertMixin):
     )
 
 
-class Candle(Base, PostgresUpsertMixin):
-    """Candle time-series hypertable."""
-
-    __tablename__ = "candle"
-
-    ts = Column(DateTime(timezone=True), primary_key=True)
-    symbol = Column(String(30), primary_key=True)
-    timeframe = Column(String(10), primary_key=True)
-
-    open = Column(Numeric(14, 4), nullable=False)
-    high = Column(Numeric(14, 4), nullable=False)
-    low = Column(Numeric(14, 4), nullable=False)
-    close = Column(Numeric(14, 4), nullable=False)
-    volume = Column(BigInteger, nullable=False, default=0)
-    vwap = Column(Numeric(14, 4))
-    source = Column(String(10), nullable=False, default="IB")
-
-
 class OptionChain(Base, PostgresUpsertMixin):
     """Live option chain snapshots.
 

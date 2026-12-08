@@ -6,7 +6,6 @@ embeddings for RAG-powered news retrieval.
 See ``docs/AGENTIC_AI_WORKFLOW_ARCHITECTURE.md`` for full architecture.
 """
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Column,
@@ -107,54 +106,6 @@ class AgentVerdict(Base):
             unique=True,
             postgresql_where=text("signal_id IS NOT NULL AND degraded = false"),
         ),
-    )
-
-
-class NewsEmbedding(Base):
-    """pgvector embedding store for RAG-powered news retrieval.
-
-    Chunks from ``CorporateAnnouncement`` and ``News`` records are embedded
-    via ``nomic-embed-text`` (768-dimensional) and stored here for cosine
-    similarity search by the News Analyst agent.
-
-    Requires the ``pgvector`` PostgreSQL extension::
-
-        CREATE EXTENSION IF NOT EXISTS vector;
-
-    An HNSW index is created on the ``embedding`` column for fast
-    approximate nearest-neighbour lookups.
-    """
-
-    __tablename__ = "news_embedding"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-
-    # ── Source linkage (nullable — not all chunks map to a single record) ─
-    announcement_id = Column(
-        Integer,
-        ForeignKey("corporate_announcement.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    news_id = Column(
-        Integer,
-        ForeignKey("news.news_id", ondelete="SET NULL"),
-        nullable=True,
-    )
-
-    source = Column(String(50), nullable=False)  # "bse_filing", "moneycontrol", etc.
-    symbol = Column(String(20), nullable=False, index=True)
-    chunk_text = Column(Text, nullable=False)
-
-    # 768-dim embedding from nomic-embed-text. Column already exists in the DB
-    # (added via raw SQL in the Alembic migration, alongside the HNSW index) —
-    # this just gives the ORM a typed view of it.
-    embedding = Column(Vector(768))
-
-    published_at = Column(DateTime(timezone=True))
-    created_at = Column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=func.now(),
     )
 
 
