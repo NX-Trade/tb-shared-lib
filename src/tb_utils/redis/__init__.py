@@ -10,6 +10,8 @@ from tb_utils.redis.keys import (
     get_broker_token_key,
     get_contracts_key,
     get_derived_metrics_key,
+    get_futures_contracts_key,
+    get_futures_intraday_lock_key,
     get_instrument_spot_key,
     get_instruments_master_key,
     get_market_breadth_key,
@@ -28,6 +30,8 @@ from tb_utils.redis.market_math import (
 from tb_utils.redis.sync_market_store import SyncMarketStore
 
 __all__ = [
+    "get_futures_contracts_key",
+    "get_futures_intraday_lock_key",
     "get_broker_token_key",
     "get_contracts_key",
     "get_derived_metrics_key",

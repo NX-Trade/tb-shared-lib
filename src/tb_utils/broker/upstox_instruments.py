@@ -178,6 +178,58 @@ def build_upstox_lookup(items: list[dict[str, Any]]) -> dict[str, str]:
     return lookup
 
 
+def download_upstox_instruments(url: Optional[str] = None) -> list[dict[str, Any]]:
+    """The raw Upstox NSE instrument master (a list of dicts)."""
+    req = urllib.request.Request(
+        url or UPSTOX_NSE_INSTRUMENTS_URL,
+        headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        with gzip.GzipFile(fileobj=resp) as gz:
+            return json.load(gz)
+
+
+def select_futures_contracts(
+    items: list[dict[str, Any]], today: dt.date, *, per_underlying: int = 2
+) -> list[dict[str, Any]]:
+    """The nearest ``per_underlying`` unexpired NSE futures of every underlying (stocks, indices).
+
+    Each entry: ``instrument_key``, ``symbol`` (the underlying, e.g. ``NIFTY``), ``expiry`` (ISO
+    date, IST), ``lot_size``, ``trading_symbol`` and ``underlying_key`` (its ``NSE_EQ`` or
+    ``NSE_INDEX`` key).
+    """
+    by_underlying: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        if (item.get("segment") or "") != "NSE_FO" or (item.get("instrument_type") or "") != "FUT":
+            continue
+        underlying = (
+            (item.get("underlying_symbol") or item.get("asset_symbol") or "").upper().strip()
+        )
+        expiry_ms = item.get("expiry")
+        if not underlying or not expiry_ms or not item.get("instrument_key"):
+            continue
+        expiry = (
+            dt.datetime.fromtimestamp(expiry_ms / 1000, tz=dt.UTC)
+            + dt.timedelta(hours=5, minutes=30)
+        ).date()
+        if expiry < today:
+            continue
+        by_underlying.setdefault(underlying, []).append(
+            {
+                "instrument_key": item["instrument_key"],
+                "symbol": underlying,
+                "expiry": expiry.isoformat(),
+                "lot_size": item.get("lot_size"),
+                "trading_symbol": item.get("trading_symbol"),
+                "underlying_key": item.get("underlying_key"),
+            }
+        )
+    contracts: list[dict[str, Any]] = []
+    for rows in by_underlying.values():
+        contracts.extend(sorted(rows, key=lambda r: r["expiry"])[:per_underlying])
+    return sorted(contracts, key=lambda r: (r["symbol"], r["expiry"]))
+
+
 def fetch_and_parse_upstox_instruments(url: Optional[str] = None) -> dict[str, str]:
     """Download Upstox compressed instrument master and build symbol lookup mapping.
 
@@ -190,14 +242,7 @@ def fetch_and_parse_upstox_instruments(url: Optional[str] = None) -> dict[str, s
     target_url = url or UPSTOX_NSE_INSTRUMENTS_URL
     logger.info("Fetching Upstox instrument master from %s...", target_url)
 
-    req = urllib.request.Request(
-        target_url,
-        headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        with gzip.GzipFile(fileobj=resp) as gz:
-            data = json.load(gz)
-
+    data = download_upstox_instruments(target_url)
     logger.info("Fetched %d raw items from Upstox master feed. Building lookup...", len(data))
     lookup = build_upstox_lookup(data)
     logger.info("Constructed Upstox lookup map with %d entries.", len(lookup))

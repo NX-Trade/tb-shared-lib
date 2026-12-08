@@ -134,6 +134,50 @@ class OptionChain(Base, PostgresUpsertMixin):
     source = Column(String(10), nullable=False, default="NSE")
 
 
+class FuturesIntraday(Base, PostgresUpsertMixin):
+    """Stock and index futures during the session: price, cumulative volume and open interest.
+
+    One row per (snapshot time, underlying, expiry), near and next month, written every 5 minutes
+    from Upstox's full market quote (``source = "UPSTOX"``) and backfilled from its 1-minute candles
+    (``"UPSTOX_CANDLE"``). ``open``/``high``/``low`` and ``volume`` are the day's running values at
+    ``ts`` in both cases; ``average_price`` is the day's VWAP. ``change_in_oi`` is against the
+    previous session's close OI (from ``futures_oi``) when known. Read the intraday price/OI
+    build-up from here; ``futures_oi`` stays the end-of-day table. Never pruned (ADR-005).
+    A TimescaleDB hypertable on ``ts`` (7-day chunks).
+
+    Kept apart from ``option_chain`` on purpose: dozens of readers there assume every row is a CE/PE
+    strike, and ``futures_oi``'s build-up query treats its latest two timestamps as today and
+    yesterday.
+    """
+
+    __tablename__ = "futures_intraday"
+
+    ts = Column(DateTime(timezone=True), primary_key=True)
+    symbol = Column(String(30), primary_key=True)
+    expiry_date = Column(Date, primary_key=True)
+
+    instrument_key = Column(String(40))
+    open = Column(Numeric(14, 4))
+    high = Column(Numeric(14, 4))
+    low = Column(Numeric(14, 4))
+    ltp = Column(Numeric(14, 4))
+    average_price = Column(Numeric(14, 4))
+    volume = Column(BigInteger)
+    open_interest = Column(BigInteger)
+    oi_day_high = Column(BigInteger)
+    oi_day_low = Column(BigInteger)
+    change_in_oi = Column(BigInteger)
+    bid_price = Column(Numeric(14, 4))
+    ask_price = Column(Numeric(14, 4))
+    bid_qty = Column(Integer)
+    ask_qty = Column(Integer)
+    total_buy_qty = Column(BigInteger)
+    total_sell_qty = Column(BigInteger)
+    underlying_value = Column(Numeric(14, 4))
+    lot_size = Column(Integer)
+    source = Column(String(16), nullable=False, default="UPSTOX")
+
+
 class OptionOiSnapshot(Base, PostgresUpsertMixin):
     """Whole-chain OI and volume totals per expiry, with the PCR and VIX at that moment.
 
