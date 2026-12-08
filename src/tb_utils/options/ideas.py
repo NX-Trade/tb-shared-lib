@@ -310,6 +310,13 @@ def _build_context(
     today = now.astimezone(IST).date()
     expiry = _choose_expiry(chain, config, horizon_days, today, requested_expiry)
     if expiry is None and requested_expiry is not None:
+        stored = {q.expiry for q in chain.quotes}
+        if requested_expiry in stored and (requested_expiry - today).days < 1:
+            return None, Skip(
+                "EXPIRY_DAY",
+                f"0-DTE expiry ({requested_expiry:%d %b %Y}) is excluded "
+                "due to expiry-day volatility.",
+            )
         return None, Skip(
             "NO_EXPIRY", f"No chain is stored for the {requested_expiry:%d %b %Y} expiry."
         )
@@ -504,7 +511,11 @@ def _vertical_ideas(  # pylint: disable=too-many-locals
             for l in spread.legs  # noqa: E741  # pylint: disable=invalid-name
         ]
         idea, reason = _judge(
-            ctx, get_template(spread.structure), legs, ctx.config.min_reward_risk, _steps_between(ctx, legs)
+            ctx,
+            get_template(spread.structure),
+            legs,
+            ctx.config.min_reward_risk,
+            _steps_between(ctx, legs),
         )
         if idea is not None:
             ideas.append(idea)
