@@ -22,13 +22,6 @@ class BrokerTypeEnum(Enum):
     BOTH = "BOTH"
 
 
-class MarketPositionEnum(Enum):
-    LONG = "LONG"
-    SHORT = "SHORT"
-    LONG_UNWINDING = "LONG UNWINDING"
-    SHORT_COVERING = "LONG COVERING"
-
-
 class DerivativeTypeEnum(Enum):
     CALL = "CALL"
     CE = "CE"
