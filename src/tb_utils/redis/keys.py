@@ -223,3 +223,10 @@ def get_futures_contracts_key() -> str:
 def get_futures_intraday_lock_key() -> str:
     """Lock held while one futures_intraday collection run is in flight."""
     return "upstox:futures:lock"
+
+
+def get_live_quote_snapshots_key(trade_date: str) -> str:
+    """The day's 5-minute quote snapshots of every F&O stock and NIFTY 50 (a hash: "HH:MM" -> JSON
+    ``{symbol: [last, prev_close, volume, day_high, day_low]}``). Written by tb-collector's
+    ``sync_live_movers``, read by tb-research-agent's event trigger. TTL = 3 days."""
+    return f"nse:live:quotes:{trade_date}"
