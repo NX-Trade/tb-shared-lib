@@ -576,7 +576,7 @@ class ExecutionAttempt(Base):
     stage   where it ended: GATE (timeframe, short, subscription, breaker, correlation),
             SIZING, CLAIM, BROKER (entry order), STOP (protective order), RECONCILE,
             SPREAD (the STC option-spread path: why a signal did not become a spread; per signal,
-            so account_id is empty)
+            so account_id is empty), PANIC (a closing order sent by the panic button)
     outcome PLACED | SKIPPED | REJECTED | ERROR
     code    a short machine code (CIRCUIT_TRIPPED, REJECTED_SIZING, BROKER_REJECTED,
             STOP_REJECTED, NO_PRICE, ...); reason is the human/broker text.
