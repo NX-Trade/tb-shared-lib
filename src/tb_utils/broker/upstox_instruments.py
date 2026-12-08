@@ -453,3 +453,37 @@ def reset_upstox_circuit_breaker(redis_client: Any, endpoint_class: str = "order
     except Exception as exc:
         logger.exception("Failed to reset Upstox circuit breaker in Redis: %s", exc)
         return False
+
+
+def resolve_near_month_future(
+    redis_client: Any, underlying: str, today: dt.date, *, months_ahead: int = 2
+) -> Optional[tuple[str, dt.date]]:
+    """The Upstox key and expiry of ``underlying``'s nearest future expiring on or after ``today``.
+
+    Read from the instrument cache (``market:upstox:instruments``), whose dated futures fields look
+    like ``NIFTY26DEC29FUT``. Returns None when the cache holds no such contract.
+    """
+    if redis_client is None:
+        return None
+    underlying = underlying.upper().replace("-", "")
+    found: list[tuple[dt.date, str]] = []
+    year, month = today.year, today.month
+    for _ in range(months_ahead + 1):
+        stem = f"{underlying}{year % 100:02d}{MONTH_NAMES[month - 1]}"
+        for field, key in redis_client.hscan_iter(
+            REDIS_KEY_UPSTOX_INSTRUMENTS, match=f"{stem}??FUT", count=5000
+        ):
+            field = field.decode() if isinstance(field, bytes) else str(field)
+            key = key.decode() if isinstance(key, bytes) else str(key)
+            day = field[len(stem) : len(stem) + 2]
+            if day.isdigit():
+                expiry = dt.date(year, month, int(day))
+                if expiry >= today:
+                    found.append((expiry, key))
+        if found:
+            break
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    if not found:
+        return None
+    expiry, key = min(found)
+    return key, expiry
