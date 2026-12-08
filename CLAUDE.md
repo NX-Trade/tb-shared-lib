@@ -42,8 +42,7 @@ src/tb_utils/
 ├── http/               ExternalClient (limit, break, retry, redact, store every request/response) + gemini.py: GeminiClient
 │                       (structured JSON, two API keys with 429 failover, model fallback, daily call/rupee budget)
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
-└── notifications/
-    └── telegram.py     The ONLY Telegram alert path across all services
+└── telegram.py         The ONLY Telegram alert path across all services (`from tb_utils import send_telegram_alert`)
 ```
 
 ## Option Analytics Live Here
@@ -125,7 +124,7 @@ finally:
   service or the frontend (see *Option Analytics Live Here* above)
 - After every model change → generate + review + apply an Alembic migration
 - Redis keys → add builders to `redis/keys.py` — never hardcode in services
-- Telegram → `notifications/telegram.py` is the only alert path
+- Telegram → `tb_utils/telegram.py` is the only alert path
 - **Credentials** → store them on `client_account` in an `EncryptedString` column
   (`models/types.py`), never in a plain `String`, and never in the environment.
   They are encrypted at rest with `CREDENTIALS_ENCRYPTION_KEY` and masked on the
