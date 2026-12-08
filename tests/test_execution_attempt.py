@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 from tb_utils.models import ExecutionAttempt
+from tb_utils.persistence import execution_attempt as execution_attempt_module
 from tb_utils.persistence import record_execution_attempt
 
 
@@ -48,3 +49,7 @@ def test_a_database_failure_never_raises():
         record_execution_attempt(stage="STOP", outcome="ERROR", code="X", session_factory=factory)
         is False
     )
+
+
+def test_spread_is_a_known_stage():
+    assert "SPREAD" in execution_attempt_module.STAGES

@@ -574,7 +574,9 @@ class ExecutionAttempt(Base):
     signals 1266/1267 on 2026-12-08 show EXECUTED with no order and no reason.
 
     stage   where it ended: GATE (timeframe, short, subscription, breaker, correlation),
-            SIZING, CLAIM, BROKER (entry order), STOP (protective order), RECONCILE
+            SIZING, CLAIM, BROKER (entry order), STOP (protective order), RECONCILE,
+            SPREAD (the STC option-spread path: why a signal did not become a spread; per signal,
+            so account_id is empty)
     outcome PLACED | SKIPPED | REJECTED | ERROR
     code    a short machine code (CIRCUIT_TRIPPED, REJECTED_SIZING, BROKER_REJECTED,
             STOP_REJECTED, NO_PRICE, ...); reason is the human/broker text.
