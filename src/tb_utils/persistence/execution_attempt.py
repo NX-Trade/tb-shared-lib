@@ -15,7 +15,7 @@ from tb_utils.models import ExecutionAttempt
 
 logger = logging.getLogger(__name__)
 
-STAGES = frozenset({"GATE", "SIZING", "CLAIM", "BROKER", "STOP", "RECONCILE", "SPREAD"})
+STAGES = frozenset({"GATE", "SIZING", "CLAIM", "BROKER", "STOP", "RECONCILE", "SPREAD", "PANIC"})
 OUTCOMES = frozenset({"PLACED", "SKIPPED", "REJECTED", "ERROR"})
 REASON_MAX = 1000
 

@@ -52,4 +52,4 @@ def test_a_database_failure_never_raises():
 
 
 def test_spread_is_a_known_stage():
-    assert "SPREAD" in execution_attempt_module.STAGES
+    assert {"SPREAD", "PANIC"} <= execution_attempt_module.STAGES
