@@ -1,6 +1,7 @@
 """Unit tests for Upstox instrument resolver and master cache."""
 
 import datetime as dt
+import fnmatch
 from unittest.mock import MagicMock
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from tb_utils.broker.upstox_instruments import (
     build_upstox_lookup,
     reset_upstox_circuit_breaker,
+    resolve_near_month_future,
     resolve_upstox_instrument_key,
 )
 
@@ -209,3 +211,30 @@ def test_resolve_ignores_poisoned_nse_fo_redis_entry_for_spot_symbol(monkeypatch
     assert resolve_upstox_instrument_key(
         "ADANIPORTS 1800 CE 29 SEP 26", redis_client=mock_redis
     ) == ("NSE_FO|81397")
+
+
+class _FakeHash:
+    def __init__(self, fields):
+        self.fields = fields
+
+    def hscan_iter(self, _name, match, count=None):  # pylint: disable=unused-argument
+        return [
+            (f.encode(), k.encode()) for f, k in self.fields.items() if fnmatch.fnmatch(f, match)
+        ]
+
+
+def test_near_month_future_rolls_after_expiry():
+    cache = _FakeHash({
+        "NIFTY26DEC29FUT": "NSE_FO|58875", "NIFTY26DECFUT": "NSE_FO|58875",
+        "NIFTY27JAN25FUT": "NSE_FO|60000", "NIFTYNXT5026DEC29FUT": "NSE_FO|1",
+    })  # fmt: skip
+    assert resolve_near_month_future(cache, "NIFTY", dt.date(2026, 12, 8)) == (
+        "NSE_FO|58875",
+        dt.date(2026, 12, 29),
+    )
+    assert resolve_near_month_future(cache, "NIFTY", dt.date(2026, 12, 30)) == (
+        "NSE_FO|60000",
+        dt.date(2027, 1, 25),
+    )
+    assert resolve_near_month_future(cache, "BANKNIFTY", dt.date(2026, 12, 8)) is None
+    assert resolve_near_month_future(None, "NIFTY", dt.date(2026, 12, 8)) is None
