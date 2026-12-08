@@ -114,5 +114,6 @@ def test_news_sectors_migration_adds_one_nullable_column_and_backfills_nothing()
     assert "add_column" in source and "nullable=True" in source and "op.execute" not in source
 
 
-def test_the_head_is_the_news_sectors_migration():
-    assert _scripts().get_heads() == ["a2b3c4d5e6f7"]
+def test_the_chain_has_one_head_the_execution_attempt_migration():
+    """Two heads (or a reused revision id) make `alembic upgrade head` fail on deploy."""
+    assert _scripts().get_heads() == ["62f86b5fc525"]
