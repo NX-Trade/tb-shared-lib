@@ -141,6 +141,18 @@ CATALOG: tuple[StrategyInfo, ...] = (
         "LIVE from 10 Dec 2026 (owner): the main intraday stock strategy.",
     ),
     StrategyInfo(
+        name="holding_exit",
+        label="Holding exit at a profit target",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-trade-engine tasks/holding_exits.py (no signals: the engine sells holdings itself)",
+        schedule="Every minute 09:20-15:25 IST; targets to Telegram at 09:20",
+        rule="Sells a Demat holding (the owner's own included) with a LIMIT order at the higher of average + 3% "
+        "and average + 2x daily ATR: never below the buying price. A symbol the bot holds as an open trade is "
+        "left to that trade. One attempt a day.",
+        evidence="An exit rule asked for by the owner (9 Dec 2026), not a measured edge.",
+    ),
+    StrategyInfo(
         name="research_mover_shadow",
         label="NSE movers (shadow)",
         status=SHADOW,
