@@ -19,6 +19,7 @@ ITEMS = [
     {"segment": "NSE_EQ", "instrument_type": "EQ", "trading_symbol": "RELIANCE", "isin": "INE002A01018",
      "name": "RELIANCE INDUSTRIES LTD", "instrument_key": "NSE_EQ|INE002A01018"},
     {"segment": "NSE_EQ", "instrument_type": "SM", "trading_symbol": "TINYSME", "isin": "INE999X01011"},
+    {"segment": "NSE_EQ", "instrument_type": "EQ", "trading_symbol": "NIFTYBEES", "isin": "INF204KB14I2"},
     {"segment": "NSE_EQ", "instrument_type": "SG", "trading_symbol": "749RJ35", "isin": "IN2920250163"},
     {"segment": "NSE_FO", "instrument_type": "FUT", "underlying_type": "EQUITY", "underlying_symbol": "RELIANCE",
      "expiry": _ms("2026-12-29")},
@@ -37,7 +38,7 @@ ITEMS = [
 ]  # fmt: skip
 
 
-def test_equity_universe_keeps_mainboard_series_only():
+def test_equity_universe_keeps_mainboard_company_shares_only():
     out = equity_universe(ITEMS)
     assert [r["symbol"] for r in out] == ["RELIANCE"]
     assert out[0]["isin"] == "INE002A01018" and out[0]["series"] == "EQ"
