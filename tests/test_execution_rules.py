@@ -341,3 +341,86 @@ def test_only_verified_brokers_run_option_strategies_live():
     assert unsupported_broker_reason("ANGELONE", False) is None  # carry-forward, own symbols
     assert unsupported_broker_reason("ICICI", True) is None  # paper never reaches the broker
     assert "ICICI" in unsupported_broker_reason("ICICI", False)  # not verified for options yet
+
+
+# ── Builder strategies: 50 % of the realistic profit, stop at 50 % of the max loss (9 Dec 2026) ──
+
+
+def _filled(action, opt, strike, price, expiry, lots=1, lot=75):
+    import datetime as dt
+
+    from tb_utils.options.execution_rules import LegState
+
+    return LegState(
+        0,
+        action,
+        opt,
+        float(strike),
+        expiry or dt.date(2027, 1, 28),
+        lots,
+        lots * lot,
+        price,
+        lots * lot,
+    )
+
+
+def test_vertical_targets_half_its_max_profit_and_stops_at_half_its_debit():
+    import datetime as dt
+
+    from tb_utils.options.execution_rules import builder_exit_levels
+
+    exp = dt.date(2027, 1, 28)
+    legs = [_filled("BUY", "CE", 26000, 120.0, exp), _filled("SELL", "CE", 26200, 50.0, exp)]
+    target, stop = builder_exit_levels(legs, 75, {}, 26000.0, dt.date(2027, 1, 10))
+    assert stop == 0.5 * 70 * 75  # debit 70 a share
+    assert target == 0.5 * (200 - 70) * 75
+
+
+def test_a_butterfly_targets_half_its_realistic_peak_not_its_expiry_maximum():
+    import datetime as dt
+
+    from tb_utils.options.execution_rules import builder_exit_levels
+
+    exp = dt.date(2027, 1, 28)
+    legs = [
+        _filled("BUY", "CE", 25800, 260.0, exp),
+        _filled("SELL", "CE", 26000, 150.0, exp, lots=2),
+        _filled("BUY", "CE", 26200, 75.0, exp),
+    ]
+    ivs = {("CE", 25800.0, exp): 14.0, ("CE", 26000.0, exp): 13.0, ("CE", 26200.0, exp): 12.5}
+    target, stop = builder_exit_levels(legs, 75, ivs, 26000.0, dt.date(2026, 12, 29))
+    expiry_max = (200 - 35) * 75  # debit 35
+    assert stop == 0.5 * 35 * 75 and 0 < target < 0.5 * expiry_max
+
+
+def test_unbounded_profit_falls_back_to_the_multiple():
+    import datetime as dt
+
+    from tb_utils.options.execution_rules import builder_exit_levels
+
+    target, stop = builder_exit_levels(
+        [_filled("BUY", "CE", 26000, 100.0, None)], 75, {}, 26000.0, dt.date(2027, 1, 10), 2.0
+    )
+    assert target == 2 * 100 * 75 and stop == 0.5 * 100 * 75
+
+
+def test_stop_fires_after_the_hold_and_expiry_still_comes_first():
+    import datetime as dt
+
+    from tb_utils.options.execution_rules import EXIT_EXPIRY, EXIT_STOP, EXIT_TARGET, exit_reason
+
+    never = lambda _d: False  # noqa: E731
+    opened = dt.datetime(2027, 1, 11, 10, 0, tzinfo=dt.UTC)
+    exp = dt.date(2027, 1, 28)
+    early, later = opened + dt.timedelta(minutes=2), opened + dt.timedelta(minutes=6)
+    assert exit_reason(-3000.0, 5000.0, early, exp, never, stop=2500.0, opened_at=opened) is None
+    assert (
+        exit_reason(-3000.0, 5000.0, later, exp, never, stop=2500.0, opened_at=opened) == EXIT_STOP
+    )
+    assert (
+        exit_reason(5000.0, 5000.0, later, exp, never, stop=2500.0, opened_at=opened) == EXIT_TARGET
+    )
+    assert exit_reason(-2000.0, 5000.0, later, exp, never, stop=2500.0, opened_at=opened) is None
+    expiry_eve = dt.datetime(2027, 1, 27, 15, 26)
+    assert exit_reason(-9000.0, 5000.0, expiry_eve, exp, never, stop=2500.0) == EXIT_EXPIRY
+    assert exit_reason(None, 5000.0, later, exp, never, stop=2500.0, opened_at=opened) is None
