@@ -114,13 +114,19 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="index_options_regime",
         label="NIFTY index options",
-        status=LIVE,
+        status=SHADOW,
         horizon="OPTIONS",
         producer="tb-research-agent alpha/index_options_scanner.py",
-        schedule="Every 5 min 09:30-15:25 IST",
-        rule="NIFTY 5-minute confluence (volume from the near future), VWAP z <= 2.2, GEX wall room, event and "
-        "FII gates; stop 1.5 ATR, target 3 ATR. Traded as a debit vertical.",
-        evidence="Not backtested. No signal written since the table restarted (Nov 2026).",
+        schedule="Every 5 min 09:30-14:30 IST",
+        rule="NIFTY 5-minute confluence (volume from the near future), VWAP z <= 2.2, "
+        "GEX wall room, event and FII gates; stop 1.5 ATR, target 3 ATR. "
+        "Traded as a debit vertical.",
+        evidence="Replay of the live rule, Oct 2024 - Dec 2026 (747 signals, "
+        "scripts/backtest_index_options.py; past signals stored as "
+        "index_options_regime_backtest): +0.08R a trade before costs, -0.14R after 0.03% "
+        "(t -2.2), 2026 alone -0.18R. Wider stops (2-2.5 ATR, last hour's swing) lift the "
+        "win rate from 39% to 53% but stay negative out of sample. Moved to shadow "
+        "9 Dec 2026 (owner unsubscribed account 2).",
     ),
     StrategyInfo(
         name="event_breakout",
