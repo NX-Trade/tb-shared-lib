@@ -116,3 +116,55 @@ class TestFlipLevel:
 
     def test_a_zero_spot_gives_an_empty_profile(self):
         assert not compute_gex(chain(), 0.0, DAYS).profile
+
+
+def test_gex_walls_reads_cached_dicts_and_db_rows_alike():
+    import datetime as dt
+    from types import SimpleNamespace
+
+    from tb_utils.options.gex import gex_walls
+
+    def rows(kind):
+        out = []
+        for expiry in ("2026-12-15", "2026-12-29"):
+            for strike in range(25000, 27001, 100):
+                for opt, oi in (
+                    ("CE", 9e6 if strike == 26500 else 1e6),
+                    ("PE", 9e6 if strike == 25500 else 1e6),
+                ):
+                    rec = {
+                        "expiry_date": f"{expiry} 00:00:00",
+                        "strike_price": float(strike),
+                        "option_type": opt,
+                        "open_interest": oi,
+                        "implied_vol": 12.0,
+                    }
+                    out.append(
+                        rec
+                        if kind == "dict"
+                        else SimpleNamespace(
+                            **{**rec, "expiry_date": dt.date.fromisoformat(expiry)}
+                        )
+                    )
+        out.append(
+            {
+                "expiry_date": "2026-12-15",
+                "strike_price": 26000.0,
+                "option_type": "CE",
+                "open_interest": 1,
+                "implied_vol": 0.0,
+            }
+        )
+        return out
+
+    for kind in ("dict", "row"):
+        walls = gex_walls(rows(kind), 26000.0, dt.date(2026, 12, 9))
+        assert (
+            walls["call_wall"] == 26500
+            and walls["put_wall"] == 25500
+            and walls["expiry"] == "2026-12-15"
+        )
+    assert gex_walls([], 26000.0, dt.date(2026, 12, 9)) is None
+    assert (
+        gex_walls(rows("dict"), 26000.0, dt.date(2027, 1, 1)) is None
+    )  # every expiry already past
