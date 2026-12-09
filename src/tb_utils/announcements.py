@@ -16,6 +16,7 @@ import re
 from typing import Any, Optional
 
 PROMPT_VERSION = "ann-v1"
+MIN_TEXT_CHARS = 200  # less than this from a PDF means a scanned image: nothing to read
 MAX_PDF_CHARS = 24_000  # investor presentations run long; the first pages carry the facts
 
 # Categories worth a model call. Routine filings (trading window, newspaper copies, depository certificates,
