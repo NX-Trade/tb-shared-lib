@@ -110,7 +110,8 @@ class CorporateAnnouncement(Base, PostgresUpsertMixin):
 class AnnouncementInsight(Base):
     """What Gemini read in one announcement's PDF: structured facts, one row per announcement.
 
-    Written by tb-research-agent (``tasks/announcement_insights.py``). ``data`` is the whole validated
+    Created by tb-collector (``fetch_announcement_documents``: PDF downloaded through nselib's NSE session, text
+    extracted, status PENDING), then filled by tb-research-agent (``tasks/announcement_insights.py``). ``data`` is the whole validated
     answer (``tb_utils.announcements.INSIGHT_SCHEMA``); the columns beside it are the parts that are
     filtered or sorted on. Numbers the model gave that do not appear in the PDF text are dropped and
     listed in ``data["ungrounded"]``. A row that could not be read (no PDF, a scanned PDF, Gemini down)
@@ -124,7 +125,9 @@ class AnnouncementInsight(Base):
     symbol = Column(String(20), nullable=False, index=True)
     announcement_date = Column(DateTime(timezone=True), nullable=False, index=True)
     category = Column(String(200), nullable=True)
-    status = Column(String(16), nullable=False)  # OK | NO_PDF | NO_TEXT | LLM_ERROR | SKIPPED
+    status = Column(
+        String(16), nullable=False
+    )  # PENDING | OK | NO_PDF | NO_TEXT | INVALID | LLM_ERROR
     event_type = Column(String(32), nullable=True, index=True)
     direction = Column(String(10), nullable=True)  # POSITIVE | NEGATIVE | NEUTRAL
     materiality = Column(String(8), nullable=True)  # HIGH | MEDIUM | LOW
@@ -132,6 +135,9 @@ class AnnouncementInsight(Base):
     order_value_cr = Column(Numeric(16, 2), nullable=True)
     data = Column(JSONB, nullable=False, default=dict)
     pdf_chars = Column(Integer, nullable=True)
+    pdf_text = Column(
+        Text, nullable=True
+    )  # extracted by tb-collector (first MAX_PDF_CHARS), read by the model
     model_name = Column(String(64), nullable=True)
     prompt_version = Column(String(16), nullable=True)
     correlation_id = Column(String(64), nullable=True)
