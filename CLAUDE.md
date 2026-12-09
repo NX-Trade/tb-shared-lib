@@ -42,6 +42,9 @@ src/tb_utils/
 ├── http/               ExternalClient (limit, break, retry, redact, store every request/response) + gemini.py: GeminiClient
 │                       (structured JSON, two API keys with 429 failover, model fallback, daily call/rupee budget)
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
+├── announcements.py    Gemini reading of NSE filing PDFs: categories worth reading, answer schema, prompt, `ground` (drops
+│                       any number not in the PDF text) — used by tb-research-agent, stored in `announcement_insight`
+├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable
 └── telegram.py         The ONLY Telegram alert path across all services (`from tb_utils import send_telegram_alert`)
 ```
 

@@ -14,6 +14,7 @@ from .agent import AgentVerdict, WeeklyAiPostmortem
 from .base import Base, PostgresUpsertMixin
 from .broker import Broker, BrokerHealthLog, ExternalApiRequest
 from .corporate_event import (
+    AnnouncementInsight,
     CorporateAnnouncement,
     CorporateEvent,
     TradingHoliday,
@@ -82,6 +83,7 @@ __all__ = [
     "BrokerHealthLog",
     "ExternalApiRequest",
     "CorporateEvent",
+    "AnnouncementInsight",
     "CorporateAnnouncement",
     "TradingHoliday",
     "HistoricalEquityData",
