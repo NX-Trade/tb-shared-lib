@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from tb_utils.models import TradingSignal
 from tb_utils.models.signal import SignalCandidate
 from tb_utils.redis import get_redis
-from tb_utils.signal_alerts import notify_new_signals
 from tb_utils.time import IST, now_ist, sql_ist_day_range
 from tb_utils.utils import get_instrument_map, resolve_instrument_id
 from tb_utils.utils.enums import InstrumentTypeEnum, SignalActionEnum, StrategyClusterEnum
@@ -82,7 +81,6 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
     as_of: dt.date,
     default_instrument_type: InstrumentTypeEnum = InstrumentTypeEnum.STK,
     strategy_cluster: Optional[StrategyClusterEnum | str] = None,
-    notify: bool = True,
 ) -> int:
     """Persist ensemble-approved signal candidates into the ``trading_signal`` DB table.
 
@@ -96,7 +94,6 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
         as_of: Trade date of the scan.
         default_instrument_type: Fallback instrument type if not specified in candidate.
         strategy_cluster: High-level classification cluster.
-        notify: Send the Telegram alert for today's new BUY/SELL rows (``tb_utils.signal_alerts``).
 
     Returns:
         int: Count of TradingSignal records persisted.
@@ -123,7 +120,6 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
 
     written = 0
     rejected = 0
-    announced: list[dict[str, Any]] = []
 
     for item in approved_signals:
         s = item.to_dict() if isinstance(item, SignalCandidate) else item
@@ -224,24 +220,10 @@ def persist_approved_signals(  # pylint: disable=too-many-locals
         db.add(record)
         existing_keys.add(key)
         written += 1
-        if created_ts is None:  # today's signal, not a back-dated write
-            announced.append(
-                {
-                    "symbol": sym,
-                    "strategy_name": strategy_name,
-                    "action": action_val,
-                    "timeframe": timeframe_val,
-                    "entry": record.entry_price,
-                    "target": record.target_price,
-                    "stop": record.stop_loss,
-                    "reason": record.reason,
-                }
-            )
 
     db.commit()
     bump_signals_cache_version(written)
-    if notify and announced:
-        notify_new_signals(db, announced)
+
     logger.info(
         "Persisted %d signals for %s on %s (rejected=%d, duplicate=%d).",
         written,

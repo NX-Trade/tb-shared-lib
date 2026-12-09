@@ -50,8 +50,8 @@ src/tb_utils/
 │                       (code, Yahoo ticker, region, whether it closes after NSE) — collector fetches, backend compares
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable,
 │                       never a `measure_only` one (shadow strategies whose backtest lost: movers, OI build-up)
-├── signal_alerts.py    Telegram alert for every new BUY/SELL signal, sent by `persistence.signal_writer` after commit (says
-│                       whether any account trades it; never raises; `notify=False` to skip)
+├── signal_alerts.py    Telegram alert text for a new BUY/SELL signal with Gemini's verdict and whether any account trades it;
+│                       sent by tb-research-agent once the gatekeeper has answered (never raises)
 └── telegram.py         The ONLY Telegram alert path across all services (`from tb_utils import send_telegram_alert`)
 ```
 
