@@ -30,3 +30,14 @@ def test_only_live_and_shadow_are_subscribable():
 def test_as_dict_carries_subscribable_flag():
     assert get_strategy("dma_reclaim").as_dict()["subscribable"] is True
     assert get_strategy("research_confluence").as_dict()["subscribable"] is False
+
+
+def test_losing_shadow_strategies_can_never_be_subscribed():
+    """9 Dec 2026: the movers (lost in every split) were subscribed on account 2 by mistake."""
+    from tb_utils.strategy_catalog import get_strategy, is_subscribable, subscribable_names
+
+    for name in ("research_mover_shadow", "oi_buildup_shadow"):
+        assert not is_subscribable(name) and name not in subscribable_names()
+        assert get_strategy(name).as_dict()["subscribable"] is False
+    assert is_subscribable("event_breakout") and get_strategy("event_breakout").status == "LIVE"
+    assert get_strategy("dma_reclaim").status == "SHADOW" and is_subscribable("dma_reclaim")

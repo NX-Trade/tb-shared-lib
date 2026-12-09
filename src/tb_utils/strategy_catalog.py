@@ -9,6 +9,8 @@ Status:
 * ``LIVE``: produced now and traded by every account that subscribes.
 * ``SHADOW``: produced now and measured, traded by no account yet. Subscribing makes it trade: that is the owner's
   decision after the shadow review.
+* ``measure_only``: a SHADOW strategy whose backtest lost; produced and scored, never subscribable (the movers were
+  subscribed by mistake on 9 Dec 2026 and one SELL reached account 2's gate).
 * ``RETIRED``: no longer produced. Kept so old signals and subscriptions can be explained; never subscribable.
 
 Producers live in tb-research-agent (``tasks/extreme_signals.py`` ``_STRATEGY_NAME_MAP``,
@@ -35,9 +37,14 @@ class StrategyInfo:
     schedule: str
     rule: str
     evidence: str
+    measure_only: bool = False
+
+    @property
+    def subscribable(self) -> bool:
+        return self.status in (LIVE, SHADOW) and not self.measure_only
 
     def as_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "subscribable": self.status in (LIVE, SHADOW)}
+        return {**asdict(self), "subscribable": self.subscribable}
 
 
 _WATCHLIST_TRIGGER = (
@@ -46,14 +53,14 @@ _WATCHLIST_TRIGGER = (
 )
 _WATCHLIST_EVIDENCE = (
     "Watchlist trigger, all setups together (2,860 trades 2022-2026): +0.39% a trade before Jul 2024, "
-    "-0.19% after (t -1.5)."
+    "-0.19% after (t -1.5). Moved to shadow 9 Dec 2026 (owner): still produced and scored, traded by no account."
 )
 
 CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="multi_week_reversal",
         label="Multi-week reversal",
-        status=LIVE,
+        status=SHADOW,
         horizon="SWING",
         producer="tb-research-agent tasks/extreme_signals.py (REVERSAL_LOW)",
         schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
@@ -64,7 +71,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="multi_week_breakout",
         label="Multi-week breakout",
-        status=LIVE,
+        status=SHADOW,
         horizon="SWING",
         producer="tb-research-agent tasks/extreme_signals.py (BREAKOUT_COIL_HIGH)",
         schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
@@ -75,7 +82,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="dma_reclaim",
         label="100/200-DMA reclaim",
-        status=LIVE,
+        status=SHADOW,
         horizon="SWING",
         producer="tb-research-agent tasks/extreme_signals.py (DMA_100_RECLAIM, DMA_200_RECLAIM)",
         schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
@@ -86,7 +93,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="tight_continuation",
         label="Tight continuation",
-        status=LIVE,
+        status=SHADOW,
         horizon="SWING",
         producer="tb-research-agent tasks/extreme_signals.py (TIGHT_CONTINUATION)",
         schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
@@ -96,7 +103,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="trend_pullback",
         label="Trend pullback",
-        status=LIVE,
+        status=SHADOW,
         horizon="SWING",
         producer="tb-research-agent tasks/extreme_signals.py (TREND_PULLBACK)",
         schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
@@ -118,14 +125,14 @@ CATALOG: tuple[StrategyInfo, ...] = (
     StrategyInfo(
         name="event_breakout",
         label="Event breakout (intraday)",
-        status=SHADOW,
+        status=LIVE,
         horizon="INTRADAY",
         producer="tb-research-agent alpha/event_trigger.py",
         schedule="Every 5 min 09:49-14:29 IST",
         rule="BUY when a stock first breaks max(30-min opening high, prior-day high) on >= 3x time-of-day volume, "
         "top 10 against its sector, NIFTY up. Stop 1 daily ATR, target 2R, square-off 15:00.",
         evidence="1,449 trades 2022-2026: +0.09% a trade before Jul 2024, +0.13% after (PF 1.21, t 1.75). "
-        "In shadow from 9 Dec 2026; review around 30 Dec.",
+        "LIVE from 10 Dec 2026 (owner): the main intraday stock strategy.",
     ),
     StrategyInfo(
         name="research_mover_shadow",
@@ -137,6 +144,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
         rule="Advances/decliners/volume gainers moving <= 6% with 5-minute confluence, BUY or SELL.",
         evidence="Lost in every split: 11,144 trades, t -12.9 buys / -9.2 sells. Kept for measurement only; "
         "do not subscribe.",
+        measure_only=True,
     ),
     StrategyInfo(
         name="oi_buildup_shadow",
@@ -147,6 +155,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
         schedule="19:05 IST, scored 19:20 IST",
         rule="SELL on a heavy futures short build-up, scored on a timed hold against NIFTY.",
         evidence="In shadow; scored by its own timed rule (scripts/backtest_oi_buildup.py).",
+        measure_only=True,
     ),
     StrategyInfo(
         name="research_confluence",
@@ -189,10 +198,10 @@ def get_strategy(name: Optional[str]) -> Optional[StrategyInfo]:
 
 
 def is_subscribable(name: Optional[str]) -> bool:
-    """True for LIVE and SHADOW strategies: the only names a subscription may carry."""
+    """True for LIVE and SHADOW strategies that are not measure-only: the only names a subscription may carry."""
     info = get_strategy(name)
-    return info is not None and info.status in (LIVE, SHADOW)
+    return info is not None and info.subscribable
 
 
 def subscribable_names() -> list[str]:
-    return [s.name for s in CATALOG if s.status in (LIVE, SHADOW)]
+    return [s.name for s in CATALOG if s.subscribable]
