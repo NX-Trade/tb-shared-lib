@@ -286,6 +286,28 @@ class MacroIndicator(Base, PostgresUpsertMixin):
     __table_args__ = (UniqueConstraint("timestamp", "symbol", name="uq_macro_indicator_ts_sym"),)
 
 
+class GlobalMarketDaily(Base, PostgresUpsertMixin):
+    """Daily OHLC of global indices, commodities, currencies and yields (``tb_utils.global_markets``).
+
+    One row per (code, trade_date), in the market's own trading calendar and currency. ``code`` is our
+    name (``NASDAQ``, ``CRUDE_BRENT``), not the data vendor's ticker.
+    """
+
+    __tablename__ = "global_market_daily"
+
+    code = Column(String(20), primary_key=True)
+    trade_date = Column(Date, primary_key=True)
+    open = Column(Numeric(16, 4))
+    high = Column(Numeric(16, 4))
+    low = Column(Numeric(16, 4))
+    close = Column(Numeric(16, 4), nullable=False)
+    volume = Column(BigInteger)
+    source = Column(String(20), nullable=False, default="YAHOO")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("code", "trade_date", name="uq_global_market_daily"),)
+
+
 class IndexYield(Base, PostgresUpsertMixin):
     """Daily index valuation & yield metrics (P/E, P/B, Dividend Yield %).
 

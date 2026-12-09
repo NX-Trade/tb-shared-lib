@@ -44,6 +44,8 @@ src/tb_utils/
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
 ├── announcements.py    Gemini reading of NSE filing PDFs: categories worth reading, answer schema, prompt, `ground` (drops
 │                       any number not in the PDF text) — used by tb-research-agent, stored in `announcement_insight`
+├── global_markets.py   Global indices, commodities, currencies and yields stored daily in `global_market_daily`
+│                       (code, Yahoo ticker, region, whether it closes after NSE) — collector fetches, backend compares
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable
 └── telegram.py         The ONLY Telegram alert path across all services (`from tb_utils import send_telegram_alert`)
 ```
