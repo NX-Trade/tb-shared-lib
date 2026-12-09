@@ -15,6 +15,7 @@ is concentrated) is not.
   is rounded to four decimals, too coarse near the tails.
 """
 
+import datetime as dt
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -150,3 +151,62 @@ def compute_gex(
         call_wall=max(calls, key=lambda s: s.call_gex).strike if calls else None,
         put_wall=min(puts, key=lambda s: s.put_gex).strike if puts else None,
     )
+
+
+# ── From stored or cached chain rows ─────────────────────────────────────────
+
+
+def _field(row: object, name: str) -> object:
+    return row.get(name) if isinstance(row, dict) else getattr(row, name, None)
+
+
+def _as_date(value: object) -> Optional[dt.date]:
+    if value is None:
+        return None
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    try:
+        return dt.date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def gex_walls(
+    rows: Sequence[object], spot: float, as_of: dt.date
+) -> Optional[dict[str, Optional[float]]]:
+    """``{"flip", "call_wall", "put_wall", "expiry"}`` of the nearest expiry on or after ``as_of``.
+
+    ``rows`` are option_chain rows or the collector's cached chain dicts (``strike_price``,
+    ``option_type``, ``open_interest`` in shares, ``implied_vol`` in percent, ``expiry_date``). An IV of
+    0 counts as missing, as the broker sends it for strikes with no trade. None when nothing usable.
+    """
+    by_expiry: dict[dt.date, list[GexContract]] = {}
+    for row in rows:
+        expiry = _as_date(_field(row, "expiry_date"))
+        strike, option_type = _field(row, "strike_price"), _field(row, "option_type")
+        if expiry is None or expiry < as_of or strike is None or option_type not in (CALL, PUT):
+            continue
+        iv = _field(row, "implied_vol")
+        by_expiry.setdefault(expiry, []).append(
+            GexContract(
+                float(strike),  # type: ignore[arg-type]
+                str(option_type),
+                float(_field(row, "open_interest") or 0),  # type: ignore[arg-type]
+                float(iv) if iv else None,  # type: ignore[arg-type]
+            )
+        )
+    if not by_expiry or spot <= 0:
+        return None
+    expiry = min(by_expiry)
+    contracts = [c for c in by_expiry[expiry] if c.iv]
+    if not contracts:
+        return None
+    gex = compute_gex(contracts, spot, float(max((expiry - as_of).days, 0)))
+    return {
+        "flip": gex.flip,
+        "call_wall": gex.call_wall,
+        "put_wall": gex.put_wall,
+        "expiry": expiry.isoformat(),
+    }
