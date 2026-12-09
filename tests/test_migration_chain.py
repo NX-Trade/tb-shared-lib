@@ -116,4 +116,4 @@ def test_news_sectors_migration_adds_one_nullable_column_and_backfills_nothing()
 
 def test_the_chain_has_one_head():
     """Two heads (or a reused revision id) make `alembic upgrade head` fail on deploy."""
-    assert _scripts().get_heads() == ["b2c3d4e5f6a7"]
+    assert _scripts().get_heads() == ["c3d4e5f6a7b8"]
