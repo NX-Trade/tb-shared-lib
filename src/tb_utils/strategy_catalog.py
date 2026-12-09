@@ -1,0 +1,198 @@
+"""Every strategy name a signal can carry, and whether an account may subscribe to it.
+
+A ``trading_signal`` row is identified by its free-text ``strategy_name``; an account trades it only through an
+``account_strategy_subscription`` with the same name. This catalog is the one list of names that exist, so a
+subscription can never point at a name nothing produces (``research_watchlist`` did, silently, for months).
+
+Status:
+
+* ``LIVE``: produced now and traded by every account that subscribes.
+* ``SHADOW``: produced now and measured, traded by no account yet. Subscribing makes it trade: that is the owner's
+  decision after the shadow review.
+* ``RETIRED``: no longer produced. Kept so old signals and subscriptions can be explained; never subscribable.
+
+Producers live in tb-research-agent (``tasks/extreme_signals.py`` ``_STRATEGY_NAME_MAP``,
+``alpha/extreme_intraday_trigger.py``, ``alpha/event_trigger.py``, ``alpha/index_options_scanner.py``,
+``alpha/oi_buildup_shadow.py``). A new producer adds its name here in the same change. Backtest evidence:
+tb-ai-brain/strategies/STRATEGIES.md §9 Part D.
+"""
+
+from dataclasses import asdict, dataclass
+from typing import Any, Optional
+
+LIVE = "LIVE"
+SHADOW = "SHADOW"
+RETIRED = "RETIRED"
+
+
+@dataclass(frozen=True)
+class StrategyInfo:
+    name: str
+    label: str
+    status: str  # LIVE | SHADOW | RETIRED
+    horizon: str  # SWING | INTRADAY | OPTIONS
+    producer: str
+    schedule: str
+    rule: str
+    evidence: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {**asdict(self), "subscribable": self.status in (LIVE, SHADOW)}
+
+
+_WATCHLIST_TRIGGER = (
+    "WATCH row from the 20:40 IST Extreme Watchlist, promoted to BUY by the 5-minute trigger within 7 days "
+    "(5m confluence, daily EMA20, GEX wall room, beats NIFTY, 1:2 R:R); held up to 10 sessions."
+)
+_WATCHLIST_EVIDENCE = (
+    "Watchlist trigger, all setups together (2,860 trades 2022-2026): +0.39% a trade before Jul 2024, "
+    "-0.19% after (t -1.5)."
+)
+
+CATALOG: tuple[StrategyInfo, ...] = (
+    StrategyInfo(
+        name="multi_week_reversal",
+        label="Multi-week reversal",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-research-agent tasks/extreme_signals.py (REVERSAL_LOW)",
+        schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
+        rule="10-15% above the 13/26/52-week low after a fall (prior z <= -1), delivery backed. "
+        + _WATCHLIST_TRIGGER,
+        evidence=_WATCHLIST_EVIDENCE + " At or below zero after Jul 2024.",
+    ),
+    StrategyInfo(
+        name="multi_week_breakout",
+        label="Multi-week breakout",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-research-agent tasks/extreme_signals.py (BREAKOUT_COIL_HIGH)",
+        schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
+        rule="1-5% below the 13/26/52-week high in a tight coil, delivery backed. "
+        + _WATCHLIST_TRIGGER,
+        evidence=_WATCHLIST_EVIDENCE + " At or below zero after Jul 2024.",
+    ),
+    StrategyInfo(
+        name="dma_reclaim",
+        label="100/200-DMA reclaim",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-research-agent tasks/extreme_signals.py (DMA_100_RECLAIM, DMA_200_RECLAIM)",
+        schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
+        rule="Back above the 100/200-DMA after >= 15 sessions below. " + _WATCHLIST_TRIGGER,
+        evidence=_WATCHLIST_EVIDENCE
+        + " DMA_200 reclaim worst: -1.7% a trade after Jul 2024 (35 trades).",
+    ),
+    StrategyInfo(
+        name="tight_continuation",
+        label="Tight continuation",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-research-agent tasks/extreme_signals.py (TIGHT_CONTINUATION)",
+        schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
+        rule="Tight range in an uptrend near its high (added 7 Dec 2026). " + _WATCHLIST_TRIGGER,
+        evidence=_WATCHLIST_EVIDENCE + " Included in that total; no separate result yet.",
+    ),
+    StrategyInfo(
+        name="trend_pullback",
+        label="Trend pullback",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-research-agent tasks/extreme_signals.py (TREND_PULLBACK)",
+        schedule="WATCH 20:40 IST; BUY 09:25-14:25 IST",
+        rule="Pullback to the 50-100 DMA pocket in an uptrend (added 7 Dec 2026). "
+        + _WATCHLIST_TRIGGER,
+        evidence=_WATCHLIST_EVIDENCE + " Included in that total; no separate result yet.",
+    ),
+    StrategyInfo(
+        name="index_options_regime",
+        label="NIFTY index options",
+        status=LIVE,
+        horizon="OPTIONS",
+        producer="tb-research-agent alpha/index_options_scanner.py",
+        schedule="Every 5 min 09:30-15:25 IST",
+        rule="NIFTY 5-minute confluence (volume from the near future), VWAP z <= 2.2, GEX wall room, event and "
+        "FII gates; stop 1.5 ATR, target 3 ATR. Traded as a debit vertical.",
+        evidence="Not backtested. No signal written since the table restarted (Nov 2026).",
+    ),
+    StrategyInfo(
+        name="event_breakout",
+        label="Event breakout (intraday)",
+        status=SHADOW,
+        horizon="INTRADAY",
+        producer="tb-research-agent alpha/event_trigger.py",
+        schedule="Every 5 min 09:49-14:29 IST",
+        rule="BUY when a stock first breaks max(30-min opening high, prior-day high) on >= 3x time-of-day volume, "
+        "top 10 against its sector, NIFTY up. Stop 1 daily ATR, target 2R, square-off 15:00.",
+        evidence="1,449 trades 2022-2026: +0.09% a trade before Jul 2024, +0.13% after (PF 1.21, t 1.75). "
+        "In shadow from 9 Dec 2026; review around 30 Dec.",
+    ),
+    StrategyInfo(
+        name="research_mover_shadow",
+        label="NSE movers (shadow)",
+        status=SHADOW,
+        horizon="INTRADAY",
+        producer="tb-research-agent alpha/extreme_intraday_trigger.py (movers)",
+        schedule="Every 5 min 09:25-14:25 IST",
+        rule="Advances/decliners/volume gainers moving <= 6% with 5-minute confluence, BUY or SELL.",
+        evidence="Lost in every split: 11,144 trades, t -12.9 buys / -9.2 sells. Kept for measurement only; "
+        "do not subscribe.",
+    ),
+    StrategyInfo(
+        name="oi_buildup_shadow",
+        label="Heavy short build-up (shadow)",
+        status=SHADOW,
+        horizon="SWING",
+        producer="tb-research-agent alpha/oi_buildup_shadow.py",
+        schedule="19:05 IST, scored 19:20 IST",
+        rule="SELL on a heavy futures short build-up, scored on a timed hold against NIFTY.",
+        evidence="In shadow; scored by its own timed rule (scripts/backtest_oi_buildup.py).",
+    ),
+    StrategyInfo(
+        name="research_confluence",
+        label="Movers (old name)",
+        status=RETIRED,
+        horizon="INTRADAY",
+        producer="none since 9 Dec 2026",
+        schedule="-",
+        rule="The movers trigger's old name; it now writes research_mover_shadow.",
+        evidence="Lost in the backtest (see research_mover_shadow).",
+    ),
+    StrategyInfo(
+        name="research_watchlist",
+        label="Research watchlist (old name)",
+        status=RETIRED,
+        horizon="SWING",
+        producer="none",
+        schedule="-",
+        rule="An old name no current producer writes.",
+        evidence="-",
+    ),
+    StrategyInfo(
+        name="short_term_cluster",
+        label="Short-term cluster (old)",
+        status=RETIRED,
+        horizon="INTRADAY",
+        producer="none (the STC scanner was removed)",
+        schedule="-",
+        rule="Old STC signal name; the trade engine still lists it as spread-eligible.",
+        evidence="-",
+    ),
+)
+
+_BY_NAME = {s.name: s for s in CATALOG}
+
+
+def get_strategy(name: Optional[str]) -> Optional[StrategyInfo]:
+    """The catalog entry for ``name`` (case-insensitive), or None when no such strategy exists."""
+    return _BY_NAME.get((name or "").strip().lower())
+
+
+def is_subscribable(name: Optional[str]) -> bool:
+    """True for LIVE and SHADOW strategies: the only names a subscription may carry."""
+    info = get_strategy(name)
+    return info is not None and info.status in (LIVE, SHADOW)
+
+
+def subscribable_names() -> list[str]:
+    return [s.name for s in CATALOG if s.status in (LIVE, SHADOW)]
