@@ -15,6 +15,8 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 # settlement (EQ), trade-for-trade (BE, BZ). SME (SM, ST), bonds and government securities
 # are left out.
 MAINBOARD_SERIES = frozenset({"EQ", "BE", "BZ"})
+# Company shares only: ETFs and fund units trade in series EQ too, but their ISINs start INF.
+COMPANY_ISIN_PREFIX = "INE"
 
 
 def _expiry_date(item: dict[str, Any]) -> dt.date:
@@ -35,7 +37,7 @@ def equity_universe(
             continue
         symbol = str(item.get("trading_symbol") or "").strip().upper()
         isin = str(item.get("isin") or "").strip()
-        if symbol and isin and symbol not in out:
+        if symbol and isin.startswith(COMPANY_ISIN_PREFIX) and symbol not in out:
             out[symbol] = {
                 "symbol": symbol,
                 "company_name": str(item.get("name") or "").strip(),
