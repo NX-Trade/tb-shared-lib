@@ -34,7 +34,8 @@ src/tb_utils/
 │   ├── exit_rules.py   `exit_basis` — what exit percentages are applied to (T+n for non-verticals)
 │   ├── ideas.py        `suggest_strategies` — bullish + bearish defined-risk strategies straight from a chain, on demand (pure)
 │   ├── contracts.py    `option_contract_symbol` — the exchange symbol an option order needs (checked against all 37,910 Upstox options)
-│   ├── execution_rules.py  how a saved strategy runs: buys before sells, rollback, P&L, 2x-max-loss target, expiry exit (pure)
+│   ├── execution_rules.py  how a saved strategy runs: buys before sells, rollback, P&L, expiry exit; builder strategies exit at
+│   │                   50% of the exit_basis profit or a loss of 50% of max loss (`builder_exit_levels`, 9 Dec 2026) (pure)
 │   ├── gex.py          Gamma exposure by strike, GEX profile and flip level (estimate: calls +, puts -; gamma recomputed from IV) — pure;
 │   │                   `gex_walls(rows, spot, as_of)` takes stored rows or the cached chain dicts (never pass dicts to compute_gex)
 │   ├── probability.py  Exact POP and expected value at expiry (lognormal; market and view-tilted) — pure
