@@ -44,3 +44,28 @@ def test_a_failure_never_raises():
         patch.object(sa, "send_telegram_alert", side_effect=RuntimeError("telegram down")),
     ):
         assert sa.notify_new_signals(MagicMock(), [_sig()]) is False
+
+
+def test_the_verdict_is_shown_with_what_it_changes():
+    rej = {
+        "verdict": "REJECT",
+        "confidence": 0.85,
+        "reasoning": "short build-up at 1240",
+        "degraded": False,
+    }
+    msg = sa.format_signal_alert([{**_sig(), "verdict": rej}], {"event_breakout": 1})
+    assert (
+        "❌ REJECT 85%" in msg
+        and "short build-up at 1240" in msg
+        and "the stock order is not blocked" in msg
+    )
+    spread = {**_sig(name="index_options_regime", symbol="NIFTY50"), "verdict": rej}
+    assert "no spread without APPROVE" in sa.format_signal_alert(
+        [spread], {"index_options_regime": 1}
+    )
+    shadow = sa.format_signal_alert([{**_sig(name="research_mover_shadow"), "verdict": rej}], {})
+    assert "REJECT" in shadow and "blocked" not in shadow  # not traded: nothing to block
+    assert "no verdict" in sa.format_signal_alert([{**_sig(), "verdict": None}], {})
+    assert "no verdict" in sa.format_signal_alert(
+        [{**_sig(), "verdict": {**rej, "degraded": True}}], {}
+    )

@@ -230,3 +230,8 @@ def get_live_quote_snapshots_key(trade_date: str) -> str:
     ``{symbol: [last, prev_close, volume, day_high, day_low]}``). Written by tb-collector's
     ``sync_live_movers``, read by tb-research-agent's event trigger. TTL = 3 days."""
     return f"nse:live:quotes:{trade_date}"
+
+
+def get_signal_alerts_sent_key(day: str) -> str:
+    """Set of signal ids already announced on Telegram for IST day ``day`` (YYYY-MM-DD)."""
+    return f"signal_alerts:sent:{day}"

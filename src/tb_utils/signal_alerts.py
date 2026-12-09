@@ -1,9 +1,10 @@
-"""Telegram alert for every new BUY/SELL signal, sent once by the signal writer (owner's request, 9 Dec 2026).
+"""Telegram alert for every new BUY/SELL signal (owner's request, 9 Dec 2026).
 
-One message per writer call (a 5-minute run's signals together), on the ALPHA channel. Each line says whether any
-account trades the strategy, read from ``account_strategy_subscription``, so a shadow signal is never mistaken for an
-order. WATCH rows and back-dated writes are not announced. Formatting is pure; :func:`notify_new_signals` never
-raises: a Telegram or database failure must not stop a signal being written.
+Sent once per signal by tb-research-agent after the Gemini gatekeeper has answered (seconds), so the message carries
+the verdict; a signal Gemini has not answered within a few minutes is announced without one. Each line says whether
+any account trades the strategy (``account_strategy_subscription``), so a shadow signal is never mistaken for an
+order, and that for a stock the verdict is advisory (only automatic option spreads require APPROVE). Formatting is
+pure; :func:`notify_new_signals` never raises.
 """
 
 import logging
@@ -29,7 +30,8 @@ def _px(value: Any) -> str:
 def format_signal_alert(
     signals: Sequence[dict[str, Any]], subscribers: dict[str, int]
 ) -> Optional[str]:
-    """The message for ``signals`` (dicts: symbol, strategy_name, action, entry, target, stop, timeframe, reason).
+    """The message for ``signals`` (dicts: symbol, strategy_name, action, entry, target, stop, timeframe, reason,
+    and optionally ``verdict``: {verdict, confidence, reasoning, degraded} or None when Gemini has not answered).
 
     ``subscribers`` maps a strategy name to the number of accounts with an enabled subscription.
     None when there is nothing to announce.
@@ -56,12 +58,42 @@ def format_signal_alert(
             f"Entry {_px(s.get('entry'))} · Target {_px(s.get('target'))} · Stop {_px(s.get('stop'))}\n"
             f"<i>{escape_html(traded)}</i>"
         )
+        lines.append(_verdict_line(s, traded=bool(n)))
         reason = str(s.get("reason") or "").strip()
         if reason:
             lines.append(escape_html(reason[:160]))
     if len(rows) > _MAX_LINES:
         lines.append(f"\n… and {len(rows) - _MAX_LINES} more")
     return "\n".join(lines)
+
+
+SPREAD_STRATEGIES = (
+    "index_options_regime",
+)  # automatic option spreads: built only on a Gemini APPROVE
+_VERDICT_ICON = {"APPROVE": "✅", "REJECT": "❌", "WAIT": "⏸"}
+
+
+def _verdict_line(s: dict[str, Any], traded: bool) -> str:
+    """Gemini's answer, and what it changes: nothing for a stock order, everything for an automatic spread."""
+    v = s.get("verdict")
+    if not v or v.get("degraded") or not v.get("verdict"):
+        head = "🤖 Gemini: no verdict (not answered in time)"
+        verdict = None
+    else:
+        verdict = str(v["verdict"]).upper()
+        conf = v.get("confidence")
+        pct = f" {float(conf) * 100:.0f}%" if conf is not None else ""
+        head = f"🤖 Gemini: {_VERDICT_ICON.get(verdict, '')} {verdict}{pct}"
+        why = str(v.get("reasoning") or "").strip()
+        if why:
+            head += f" — {escape_html(why[:200])}"
+    if not traded:
+        return head
+    if str(s.get("strategy_name")) in SPREAD_STRATEGIES:
+        note = "spread will be built" if verdict == "APPROVE" else "no spread without APPROVE"
+    else:
+        note = "advisory: the stock order is not blocked"
+    return f"{head} <i>({note})</i>"
 
 
 def subscriber_counts(db: Session, names: Sequence[str]) -> dict[str, int]:
