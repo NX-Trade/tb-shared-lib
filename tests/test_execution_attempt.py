@@ -53,3 +53,27 @@ def test_a_database_failure_never_raises():
 
 def test_spread_is_a_known_stage():
     assert {"SPREAD", "PANIC"} <= execution_attempt_module.STAGES
+
+
+def test_the_default_session_is_never_the_callers_thread_local_one(monkeypatch):
+    """Closing the shared scoped session would detach the caller's rows (the signal poll's loop)."""
+    mod = execution_attempt_module
+    opened = []
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def add(self, row):
+            opened.append(row)
+
+        def commit(self):
+            pass
+
+    monkeypatch.setattr(mod, "new_independent_session", FakeSession)
+    assert not hasattr(mod, "SessionLocal")
+    assert record_execution_attempt(stage="GATE", outcome="SKIPPED", code="NO_SUBSCRIBER") is True
+    assert len(opened) == 1

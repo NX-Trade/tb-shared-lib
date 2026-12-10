@@ -2,7 +2,10 @@
 
 Recording an attempt must never break trading: it writes in its own short session, so a
 failure here cannot roll back or poison the caller's transaction, and any error is logged
-and swallowed.
+and swallowed. The session is a new, independent one: the shared ``SessionLocal`` is
+thread-local, so opening and closing it here would close the caller's session and detach its
+rows (10 Dec 2026: the signal poll could then never mark a signal done and re-logged it every
+15 seconds).
 """
 
 from __future__ import annotations
@@ -10,7 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from tb_utils.config.db_session import SessionLocal
+from tb_utils.config.db_session import new_independent_session
 from tb_utils.models import ExecutionAttempt
 
 logger = logging.getLogger(__name__)
@@ -42,7 +45,7 @@ def record_execution_attempt(
             "execution_attempt: unknown stage/outcome %s/%s (code %s)", stage, outcome, code
         )
     try:
-        with (session_factory or SessionLocal)() as db:
+        with (session_factory or new_independent_session)() as db:
             db.add(
                 ExecutionAttempt(
                     signal_id=signal_id,
