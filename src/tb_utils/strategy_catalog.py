@@ -26,6 +26,10 @@ LIVE = "LIVE"
 SHADOW = "SHADOW"
 RETIRED = "RETIRED"
 
+# An equity trade a person places from the portal (tb-backend POST /trading/manual-trades): the signal names the
+# accounts itself (metadata ``account_ids``), and the trade engine trades it as intraday or delivery cash on those only.
+MANUAL_STRATEGY = "manual_portal"
+
 
 @dataclass(frozen=True)
 class StrategyInfo:
@@ -38,10 +42,12 @@ class StrategyInfo:
     rule: str
     evidence: str
     measure_only: bool = False
+    # Placed by a person from the portal on the accounts they pick: never reached through a subscription.
+    portal_only: bool = False
 
     @property
     def subscribable(self) -> bool:
-        return self.status in (LIVE, SHADOW) and not self.measure_only
+        return self.status in (LIVE, SHADOW) and not self.measure_only and not self.portal_only
 
     def as_dict(self) -> dict[str, Any]:
         return {**asdict(self), "subscribable": self.subscribable}
@@ -57,6 +63,21 @@ _WATCHLIST_EVIDENCE = (
 )
 
 CATALOG: tuple[StrategyInfo, ...] = (
+    StrategyInfo(
+        name=MANUAL_STRATEGY,
+        label="Manual (portal)",
+        status=LIVE,
+        horizon="EQUITY",
+        producer="tb-backend POST /trading/manual-trades (a person, from the Trading page)",
+        schedule="on demand, in market hours",
+        rule=(
+            "A BUY or SELL a person places on the accounts they pick, intraday or positional. Sized by each account's "
+            "risk per trade (or a quantity given, held to the margin limit), behind the same loss limit, open-trade cap "
+            "and sector cap as any signal; exits by the intraday or holding rules. A SELL is always an intraday cash short."
+        ),
+        evidence="Not a strategy: the person's own decision.",
+        portal_only=True,
+    ),
     StrategyInfo(
         name="multi_week_reversal",
         label="Multi-week reversal",
