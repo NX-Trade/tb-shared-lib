@@ -41,3 +41,11 @@ def test_losing_shadow_strategies_can_never_be_subscribed():
         assert get_strategy(name).as_dict()["subscribable"] is False
     assert is_subscribable("event_breakout") and get_strategy("event_breakout").status == "LIVE"
     assert get_strategy("dma_reclaim").status == "SHADOW" and is_subscribable("dma_reclaim")
+
+
+def test_portal_trades_are_live_but_never_subscribable():
+    from tb_utils.strategy_catalog import MANUAL_STRATEGY
+
+    info = get_strategy(MANUAL_STRATEGY)
+    assert info is not None and info.status == LIVE
+    assert not is_subscribable(MANUAL_STRATEGY) and MANUAL_STRATEGY not in subscribable_names()
