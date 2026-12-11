@@ -15,10 +15,6 @@ from typing import Optional
 
 # Standard formatter across all services
 STANDARD_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-DEFAULT_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-DETAILED_FORMAT = (
-    "%(asctime)s - %(name)s - %(levelname)s - [%(process)d] - %(pathname)s:%(lineno)d - %(message)s"
-)
 
 # Default log file name with date (evaluated at runtime, not at import)
 DEFAULT_LOG_FILE = f"TradingBot_{datetime.today().strftime('%Y-%m-%d')}.log"
@@ -111,7 +107,7 @@ def setup_service_logging(
     Args:
         service_name: Name of the service (e.g. 'collector', 'signal-bot', 'execution', 'backend').
         log_dir: Directory where log files are stored. Defaults to $LOG_DIR environment variable.
-        log_level: Root logging level string (e.g. 'INFO', 'DEBUG'). Defaults to $LOG_LEVEL or 'INFO'.
+        log_level: Root logging level (e.g. 'INFO', 'DEBUG'). Defaults to $LOG_LEVEL or 'INFO'.
         console: Whether to attach stdout console handler. Defaults to True.
         backup_count: Number of rotated daily log files to retain. Defaults to 14.
 
@@ -166,7 +162,9 @@ def setup_service_logging(
 
             if after_setup_logger is not None:
 
-                def _on_after_setup_logger(logger, **kwargs):
+                def _on_after_setup_logger(
+                    logger, **_kwargs
+                ):  # Celery passes more keyword arguments
                     if f_handler and f_handler not in logger.handlers:
                         logger.addHandler(f_handler)
 
@@ -174,7 +172,7 @@ def setup_service_logging(
 
             if after_setup_task_logger is not None:
 
-                def _on_after_setup_task_logger(logger, **kwargs):
+                def _on_after_setup_task_logger(logger, **_kwargs):
                     if f_handler and f_handler not in logger.handlers:
                         logger.addHandler(f_handler)
 

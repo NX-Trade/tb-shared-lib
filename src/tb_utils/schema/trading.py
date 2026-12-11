@@ -118,29 +118,6 @@ class HoldingResponse(BaseSchema):
     updated_at: Optional[datetime] = None
 
 
-class PositionResponse(BaseSchema):
-    trade_id: int
-    broker_id: int
-    account_id: Optional[int] = None
-    trading_symbol: str
-    underlying_symbol: Optional[str] = None
-    instrument_type: Optional[str] = "EQUITY"
-    product: Optional[str] = "I"
-    strike_price: Optional[float] = None
-    expiry_date: Optional[date] = None
-    is_algo: bool = True
-    quantity: int
-    entry_price: float
-    realized_pnl: float = 0.0
-    unrealized_pnl: float = 0.0
-    last_price: Optional[float] = None
-    last_updated_at: Optional[datetime] = None
-    entry_time: Optional[datetime] = None
-    stop_loss: Optional[float] = None
-    target: Optional[float] = None
-    symbol: Optional[str] = None
-
-
 class TradeResponse(BaseSchema):
     trade_id: int
     strategy_id: Optional[str] = None

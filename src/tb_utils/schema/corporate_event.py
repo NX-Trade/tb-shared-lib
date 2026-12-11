@@ -29,19 +29,6 @@ class TradingHolidayResponse(BaseSchema):
     created_at: datetime
 
 
-class CorporateAnnouncementCreate(BaseSchema):
-    seq_id: str
-    symbol: str
-    company_name: Optional[str] = None
-    industry: Optional[str] = None
-    category: Optional[str] = None
-    subject: Optional[str] = None
-    announcement_text: Optional[str] = None
-    announcement_date: datetime
-    attachment_url: Optional[str] = None
-    isin: Optional[str] = None
-
-
 class CorporateAnnouncementResponse(BaseSchema):
     id: int
     seq_id: str
