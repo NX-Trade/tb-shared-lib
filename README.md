@@ -57,7 +57,6 @@ src/tb_utils/
 │   ├── execution_rules.py                     # how a saved strategy runs: ordering, rollback, 2x target, expiry exit
 │   └── gex.py                                 # gamma exposure by strike, profile and flip level
 ├── redis/                # Redis Market Data Hub Helpers
-│   ├── async_market_store.py  # AsyncMarketDataStore for FastAPI/asyncpg
 │   ├── sync_market_store.py   # SyncMarketDataStore for Celery/workers
 │   └── keys.py           # Standardized Redis key namespaces
 ├── schema/               # Pydantic v2 validation and API schemas
