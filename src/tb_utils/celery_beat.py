@@ -10,7 +10,8 @@ event_breakout or index options scans for the rest of the session), and earlier 
 engine's (1 and 7 Dec), the collector's (8 Dec) and the research one (23 Nov, 9 Dec).
 
 ``FileScheduler`` keeps the same shelve on ``dbm.dumb`` (plain .dat/.dir files, no locking
-protocol). Use it with ``-S tb_utils.celery_beat:FileScheduler``.
+protocol). Use it with ``worker --beat --scheduler tb_utils.celery_beat:FileScheduler``
+(for ``celery worker``, ``-S`` is ``--statedb``).
 """
 
 import dbm.dumb
