@@ -32,16 +32,6 @@ class IndiaVIXResponse(BaseSchema):
     pct_change: Optional[float] = None
 
 
-class FuturesOIResponse(BaseSchema):
-    timestamp: datetime
-    symbol: str
-    expiry_date: date
-    open_interest: int
-    change_in_oi: int
-    volume: int
-    close: float
-
-
 class ParticipantOIResponse(BaseSchema):
     trade_date: date
     category: str
@@ -209,14 +199,6 @@ class BulkDealResponse(BaseSchema):
     trade_price: Optional[float] = None
     remarks: Optional[str] = None
     created_at: datetime
-
-
-class Nifty500SmaBreadthResponse(BaseSchema):
-    trade_date: date
-    total_stocks: int
-    above_20_sma: int
-    above_50_sma: int
-    above_200_sma: int
 
 
 class FnOBuildupStock(BaseSchema):

@@ -21,17 +21,6 @@ class AccountStrategySubscriptionBase(BaseModel):
     )
 
 
-class AccountStrategySubscriptionCreate(AccountStrategySubscriptionBase):
-    """Schema for creating a new subscription."""
-
-
-class AccountStrategySubscriptionUpdate(BaseModel):
-    """Schema for updating an existing subscription."""
-
-    is_enabled: Optional[bool] = None
-    risk_override: Optional[dict[str, Any]] = None
-
-
 class AccountStrategySubscriptionResponse(AccountStrategySubscriptionBase):
     """Schema for subscription response."""
 
