@@ -10,7 +10,7 @@ import requests
 from sqlalchemy.orm import Session
 
 from tb_utils.http.telemetry import CallRecord, save
-from tb_utils.telegram import send_telegram_alert
+from tb_utils.telegram import TelegramChannel, send_telegram_alert
 
 logger = logging.getLogger("tb-utils.requests.request_maker")
 
@@ -89,7 +89,8 @@ class RequestMaker:
             send_telegram_alert(
                 f"🟢 <b>Circuit Breaker Reset</b>\n"
                 f"<b>Provider:</b> {self.api_provider_id}\n"
-                f"<b>State:</b> CLOSED"
+                f"<b>State:</b> CLOSED",
+                channel=TelegramChannel.ERRORS,
             )
 
         self.failure_count = 0
@@ -112,7 +113,8 @@ class RequestMaker:
                 f"🔴 <b>Circuit Breaker Tripped</b>\n"
                 f"<b>Provider:</b> {self.api_provider_id}\n"
                 f"<b>State:</b> OPEN\n"
-                f"<b>Failures:</b> {self.failure_count}"
+                f"<b>Failures:</b> {self.failure_count}",
+                channel=TelegramChannel.ERRORS,
             )
 
     def request(

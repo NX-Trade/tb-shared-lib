@@ -120,7 +120,7 @@ def notify_new_signals(db: Session, signals: Sequence[dict[str, Any]]) -> bool:
         message = format_signal_alert(
             rows, subscriber_counts(db, [str(s.get("strategy_name")) for s in rows])
         )
-        return bool(message) and send_telegram_alert(message, channel=TelegramChannel.ALPHA)
+        return bool(message) and send_telegram_alert(message, channel=TelegramChannel.TRADES)
     except Exception:  # pylint: disable=broad-exception-caught
         logger.warning("Signal alert not sent", exc_info=True)
         return False
