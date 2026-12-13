@@ -56,7 +56,9 @@ class TelegramChannel(StrEnum):
     """Telegram routing channels."""
 
     DEFAULT = "DEFAULT"
-    ALPHA = "ALPHA"  # Signals, trade fills, position exits, orders
+    # Shown in Telegram as "NX Alpha Info" (was "NX Trade" until 13 Dec 2026; the chat id, which
+    # is what TG_ALPHA_CHAT_ID holds, did not change).
+    ALPHA = "ALPHA"  # Signals, trade fills, position exits, orders, filings, the pre-market note
     ERRORS = "ERRORS"  # Circuit breakers, fatal task failures, unhandled worker exceptions
     SYNC = "SYNC"  # EOD data sync, bhavcopy ingest, participant OI updates
 
