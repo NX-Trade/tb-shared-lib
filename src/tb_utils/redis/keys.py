@@ -231,3 +231,8 @@ def get_live_quote_snapshots_key(trade_date: str) -> str:
 def get_signal_alerts_sent_key(day: str) -> str:
     """Set of signal ids already announced on Telegram for IST day ``day`` (YYYY-MM-DD)."""
     return f"signal_alerts:sent:{day}"
+
+
+def get_morning_note_sent_key(day: str) -> str:
+    """Set once the pre-market note for IST day ``day`` (YYYY-MM-DD) is on Telegram. TTL 1 day."""
+    return f"morning_note:sent:{day}"
