@@ -208,3 +208,20 @@ def test_clean_daily_bars_adjusts_a_split_and_drops_a_spike():
 def test_clean_daily_bars_keeps_a_real_fall():
     raw = [("d1", 100, 101, 99, 100, 1), ("d2", 90, 91, 80, 80, 1), ("d3", 80, 82, 79, 81, 1)]
     assert [b[3] for b in f.clean_daily_bars(raw)] == [100, 80, 81]
+
+
+def test_industry_comparison_ranks_against_peers_with_direction():
+    peers = {
+        "A": {"roe": 30.0, "debt_to_equity": 0.1, "roa": 3.0},
+        "B": {"roe": 10.0, "debt_to_equity": 1.0},
+        "C": {"roe": 12.0, "debt_to_equity": 0.8},
+        "D": {"roe": 14.0, "debt_to_equity": 2.0},
+    }
+    out = f.industry_comparison("A", peers, financial=False)
+    roe = next(m for m in out["measures"] if m["key"] == "roe")
+    assert roe["percentile"] == 100 and roe["median"] == 13.0 and roe["peers"] == 4
+    debt = next(m for m in out["measures"] if m["key"] == "debt_to_equity")
+    assert debt["percentile"] == 100 and debt["higher_is_better"] is False
+    assert {m["key"] for m in out["strengths"]} >= {"roe", "debt_to_equity"}
+    assert not any(m["key"] == "roa" for m in out["measures"])  # too few peers with it
+    assert out["weaknesses"] == []
