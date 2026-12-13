@@ -66,6 +66,18 @@ class FundamentalUniverse(Base, PostgresUpsertMixin):
     fii_holding = Column(Numeric(10, 2))
     dii_holding = Column(Numeric(10, 2))
 
+    # Scoring (tb_utils.fundamentals, written nightly by tb-collector's score_fundamental_universe)
+    metrics = Column(JSONB)  # Screener's 55 columns parsed, plus the derived ratios
+    market = Column(
+        JSONB
+    )  # from our own data: trend, relative strength, liquidity, delivery, deals, filings
+    scores = Column(JSONB)  # pillar percentiles, composite, trend, industry rank
+    red_flags = Column(JSONB)
+    green_flags = Column(JSONB)
+    composite_score = Column(Numeric(5, 1), index=True)
+    trend_score = Column(Numeric(5, 1))
+    scored_at = Column(DateTime(timezone=True))
+
     # System Metadata & JSON Payload
     raw_metrics = Column(JSONB)
     is_active = Column(Boolean, default=True, index=True)

@@ -246,3 +246,8 @@ def get_index_performance_cache_key() -> str:
 def get_global_performance_cache_key() -> str:
     """tb-backend's computed /market-data/global-performance response (short TTL; daily data)."""
     return "market_data:cache:global_performance"
+
+
+def get_fundamental_scores_cache_key() -> str:
+    """tb-backend's /fundamental-universe/scores response (the scored universe)."""
+    return "market_data:cache:fundamental_scores"
