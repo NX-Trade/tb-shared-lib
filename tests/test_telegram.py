@@ -20,6 +20,7 @@ def test_telegram_channel_enum_values():
     assert TelegramChannel.ALPHA.value == "ALPHA"
     assert TelegramChannel.ERRORS.value == "ERRORS"
     assert TelegramChannel.SYNC.value == "SYNC"
+    assert TelegramChannel.TRADES.value == "TRADES"
 
 
 def test_telegram_notifier_explicit_credentials():
@@ -293,3 +294,51 @@ def test_send_telegram_batch_staggers_messages():
     assert mock_send.call_count == 3
     assert mock_sleep.call_count == 2
     mock_sleep.assert_called_with(3.0)
+
+
+def test_trades_go_to_their_own_chat_or_stay_in_alpha_until_one_is_set():
+    """TRADES has its own chat once TG_TRADES_CHAT_ID is set; until then it uses ALPHA's."""
+    env = {"TG_TOKEN": "t", "TG_CHAT_ID": "-1000000000001", "TG_ALPHA_CHAT_ID": "-1000000000002"}
+    with patch.dict(os.environ, env, clear=True):
+        assert TelegramNotifier(channel=TelegramChannel.TRADES).chat_id == "-1000000000002"
+    with patch.dict(os.environ, {**env, "TG_TRADES_CHAT_ID": "-1000000000003"}, clear=True):
+        assert TelegramNotifier(channel="trades").chat_id == "-1000000000003"
+
+
+def test_sync_without_its_own_chat_goes_to_the_system_chat():
+    env = {"TG_TOKEN": "t", "TG_CHAT_ID": "-1000000000001", "TG_ERRORS_CHAT_ID": "-1000000000009"}
+    with patch.dict(os.environ, env, clear=True):
+        assert TelegramNotifier(channel=TelegramChannel.SYNC).chat_id == "-1000000000009"
+
+
+def test_only_beat_tasks_that_run_a_few_times_a_day_are_announced():
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from tb_utils.telegram import announce_success, runs_per_day
+
+    def crontab(hour, minute):  # celery's crontab exposes the expanded sets the same way
+        def expand(v, top):
+            if isinstance(v, int):
+                return {v}
+            if v.startswith("*/"):
+                return set(range(0, top, int(v[2:])))
+            if "-" in v:
+                lo, hi = map(int, v.split("-"))
+                return set(range(lo, hi + 1))
+            return {int(x) for x in v.split(",")}
+
+        return SimpleNamespace(hour=expand(hour, 24), minute=expand(minute, 60))
+
+    beat = {
+        "daily": {"task": "x.daily", "schedule": crontab(hour=13, minute=30)},
+        "twice": {"task": "x.twice", "schedule": crontab(hour="3,15", minute=0)},
+        "every-5": {"task": "x.scan", "schedule": crontab(hour="3-10", minute="*/5")},
+        "interval": {"task": "x.poll", "schedule": timedelta(seconds=15)},
+        "seconds": {"task": "x.raw", "schedule": 30.0},
+    }
+    assert runs_per_day(beat["every-5"]["schedule"]) == 96
+    assert announce_success("x.daily", beat) and announce_success("x.twice", beat)
+    assert not announce_success("x.scan", beat)
+    assert not announce_success("x.poll", beat) and not announce_success("x.raw", beat)
+    assert not announce_success("x.subtask", beat)  # not in beat: chained or manual

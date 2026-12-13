@@ -53,14 +53,77 @@ def _chunk_message(text: str, max_chars: int = 4000) -> list[str]:
 
 
 class TelegramChannel(StrEnum):
-    """Telegram routing channels."""
+    """Telegram routing channels (owner, 13 Dec 2026: three chats, one purpose each).
+
+    Each resolves to ``TG_{NAME}_CHAT_ID``; a channel with no chat id of its own uses its
+    ``CHANNEL_FALLBACK`` and then ``TG_CHAT_ID``. Always name a channel: DEFAULT is for nothing.
+    """
 
     DEFAULT = "DEFAULT"
-    # Shown in Telegram as "NX Alpha Info" (was "NX Trade" until 13 Dec 2026; the chat id, which
-    # is what TG_ALPHA_CHAT_ID holds, did not change).
-    ALPHA = "ALPHA"  # Signals, trade fills, position exits, orders, filings, the pre-market note
-    ERRORS = "ERRORS"  # Circuit breakers, fatal task failures, unhandled worker exceptions
-    SYNC = "SYNC"  # EOD data sync, bhavcopy ingest, participant OI updates
+    # "NX Alpha Info" (named "NX Trade" until 13 Dec 2026): market information only. The
+    # pre-market note, the index outlook, filings Gemini read.
+    ALPHA = "ALPHA"
+    # Live trades and signals: new BUY/SELL signals, the watchlist, fills, exits, orders refused
+    # or stuck, holding exits, weekly signal reviews.
+    TRADES = "TRADES"
+    # System: failures, circuit breakers, broker and token health, missing data.
+    ERRORS = "ERRORS"
+    # Data sync: daily ingest results. Meant to share the system chat (TG_SYNC_CHAT_ID).
+    SYNC = "SYNC"
+
+
+# Where a channel goes when it has no chat id of its own. TRADES went to ALPHA until 13 Dec 2026,
+# so without TG_TRADES_CHAT_ID trade messages stay where they were.
+CHANNEL_FALLBACK: dict[str, str] = {
+    TelegramChannel.TRADES.value: TelegramChannel.ALPHA.value,
+    TelegramChannel.SYNC.value: TelegramChannel.ERRORS.value,
+}
+
+
+def _channel_env(channel: str, kind: str) -> Optional[str]:
+    """``TG_{channel}_{kind}``, else the fallback channel's, else None."""
+    seen: set[str] = set()
+    current: Optional[str] = channel
+    while current and current != TelegramChannel.DEFAULT.value and current not in seen:
+        seen.add(current)
+        value = (os.getenv(f"TG_{current}_{kind}") or "").strip()
+        if value:
+            return value
+        current = CHANNEL_FALLBACK.get(current)
+    return None
+
+
+# A task that runs more often than this is not announced on success: ~1,100 "Task Completed"
+# posts a day (every 2-minute candle sync, every 5-minute scan) buried the errors.
+MAX_ANNOUNCED_RUNS_PER_DAY = 6
+
+
+def runs_per_day(schedule: object) -> Optional[float]:
+    """Times a day a Celery beat schedule fires (crontab or interval), or None if unknown."""
+    hours = getattr(schedule, "hour", None)
+    minutes = getattr(schedule, "minute", None)
+    if hours is not None and minutes is not None:
+        return float(len(hours) * len(minutes))
+    every = getattr(schedule, "run_every", schedule)
+    seconds = every.total_seconds() if hasattr(every, "total_seconds") else every
+    if isinstance(seconds, (int, float)) and seconds > 0:
+        return 86400.0 / seconds
+    return None
+
+
+def announce_success(task_name: str, beat_schedule: dict) -> bool:
+    """Post "Task Completed" for this task? Only for beat tasks that run a few times a day.
+
+    A task not in the beat schedule (a subtask, a chained or a manual run) is never announced.
+    """
+    runs = [
+        runs_per_day(entry.get("schedule"))
+        for entry in (beat_schedule or {}).values()
+        if entry.get("task") == task_name
+    ]
+    if not runs or any(r is None for r in runs):
+        return False
+    return sum(runs) <= MAX_ANNOUNCED_RUNS_PER_DAY
 
 
 class TelegramNotifier:
@@ -79,25 +142,16 @@ class TelegramNotifier:
         else:
             self.channel = TelegramChannel.DEFAULT.value
 
-        # Resolve Token: explicit -> TG_{CHANNEL}_TOKEN -> TG_TOKEN
-        if token:
-            self.token = token
-        elif self.channel != TelegramChannel.DEFAULT.value and os.getenv(
-            f"TG_{self.channel}_TOKEN"
-        ):
-            self.token = os.getenv(f"TG_{self.channel}_TOKEN")
-        else:
-            self.token = os.getenv("TG_TOKEN")
+        # Token: explicit -> TG_{CHANNEL}_TOKEN (or its fallback's) -> TG_TOKEN
+        self.token = token or _channel_env(self.channel, "TOKEN") or os.getenv("TG_TOKEN")
 
-        # Resolve Chat ID: explicit -> TG_{CHANNEL}_CHAT_ID -> TG_CHAT_ID
+        # Chat id: explicit -> TG_{CHANNEL}_CHAT_ID (or its fallback's) -> TG_CHAT_ID
         if chat_id:
             resolved_id = str(chat_id).strip()
-        elif self.channel != TelegramChannel.DEFAULT.value and os.getenv(
-            f"TG_{self.channel}_CHAT_ID"
-        ):
-            resolved_id = os.getenv(f"TG_{self.channel}_CHAT_ID", "").strip()
         else:
-            resolved_id = os.getenv("TG_CHAT_ID", "").strip()
+            resolved_id = (
+                _channel_env(self.channel, "CHAT_ID") or os.getenv("TG_CHAT_ID", "").strip()
+            )
 
         # Sanitize Telegram channel/supergroup chat IDs:
         # Telegram channel/supergroup IDs must start with '-100' (e.g. -1001740265319).
@@ -208,7 +262,7 @@ def send_telegram_alert(
 
 
 def send_alpha_alert(message: str) -> bool:
-    """Convenience function to send an alert to the ALPHA signals and orders channel."""
+    """Send market information to the ALPHA ("NX Alpha Info") channel."""
     return send_telegram_alert(message, channel=TelegramChannel.ALPHA)
 
 
