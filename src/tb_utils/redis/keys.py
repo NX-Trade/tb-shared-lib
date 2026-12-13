@@ -236,3 +236,13 @@ def get_signal_alerts_sent_key(day: str) -> str:
 def get_morning_note_sent_key(day: str) -> str:
     """Set once the pre-market note for IST day ``day`` (YYYY-MM-DD) is on Telegram. TTL 1 day."""
     return f"morning_note:sent:{day}"
+
+
+def get_index_performance_cache_key() -> str:
+    """tb-backend's computed /market-data/index-performance response (short TTL; daily data)."""
+    return "market_data:cache:index_performance"
+
+
+def get_global_performance_cache_key() -> str:
+    """tb-backend's computed /market-data/global-performance response (short TTL; daily data)."""
+    return "market_data:cache:global_performance"
