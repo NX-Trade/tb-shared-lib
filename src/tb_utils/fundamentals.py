@@ -210,6 +210,54 @@ def _mean(values: list[float]) -> Optional[float]:
     return sum(values) / len(values) if values else None
 
 
+# Overnight price ratios that are a split or a bonus (old price / new price): 1:2 bonus 1.5,
+# 1:1 bonus or 1:2 split 2, 1:5 bonus 6, 1:10 split 10, ... 1:3 and 1:4 bonuses (1.33, 1.25)
+# are left out: a 20-25% fall on results looks the same.
+SPLIT_FACTORS: tuple[float, ...] = (1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 10.0)
+SPLIT_TOLERANCE = 0.05
+# A close this far from both its neighbours, in the same direction, is a bad row (the 1 Feb 2026
+# budget session was loaded from an adjusted source between raw bhavcopy days), not a move.
+SPIKE_RATIO = 1.3
+
+
+def clean_daily_bars(  # pylint: disable=too-many-locals
+    bars: list[tuple[Any, float, float, float, float, float]],
+) -> list[tuple[Any, float, float, float, float]]:
+    """Raw bhavcopy candles made comparable across corporate actions; pure.
+
+    ``bars``: (date, open, high, low, close, volume), oldest first, unadjusted. Returns (date,
+    high, low, close, volume) with one-day spikes dropped and every earlier bar divided by the
+    factor of each split or bonus found from prices: an overnight ratio (previous close / open,
+    or previous close / close) within 5% of a factor in ``SPLIT_FACTORS`` with the other within
+    15%. Volume is multiplied by the same factor.
+    """
+    rows = [b for b in bars if b[4] and b[4] > 0]
+    kept = []
+    for i, row in enumerate(rows):
+        if 0 < i < len(rows) - 1:
+            before, after = rows[i - 1][4] / row[4], rows[i + 1][4] / row[4]
+            if min(before, after) > SPIKE_RATIO or max(before, after) < 1 / SPIKE_RATIO:
+                continue
+        kept.append(row)
+    factors = [1.0] * len(kept)
+    for i in range(1, len(kept)):
+        prev_close, day_open, close = kept[i - 1][4], kept[i][1] or kept[i][4], kept[i][4]
+        r_open, r_close = prev_close / day_open, prev_close / close
+        for k in SPLIT_FACTORS:
+            d_open, d_close = abs(r_open / k - 1), abs(r_close / k - 1)
+            if min(d_open, d_close) < SPLIT_TOLERANCE and max(d_open, d_close) < 0.15:
+                factors[i] = k
+                break
+    out: list[tuple[Any, float, float, float, float]] = []
+    adj = 1.0
+    # newest first: each split divides everything before it
+    for i in range(len(kept) - 1, -1, -1):
+        day, _, high, low, close, volume = kept[i]
+        out.append((day, high / adj, low / adj, close / adj, volume * adj))
+        adj *= factors[i]
+    return out[::-1]
+
+
 def market_metrics(  # pylint: disable=too-many-arguments,too-many-locals
     *,
     bars: list[tuple[Any, float, float, float, float]],
