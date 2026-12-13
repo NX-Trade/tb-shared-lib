@@ -633,3 +633,52 @@ def score_universe(companies: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
     out.sort(key=lambda r: (r["scores"]["composite"] is None, -(r["scores"]["composite"] or 0)))
     return out
+
+
+# A comparison needs this many companies with the figure; fewer and its percentile means little.
+MIN_PEERS = 4
+
+
+def industry_comparison(
+    symbol: str, peers: dict[str, dict[str, Any]], financial: bool
+) -> dict[str, Any]:
+    """One company against its industry, measure by measure; pure.
+
+    ``peers``: every company of the industry (``symbol`` included), each its ``metrics`` and
+    ``market`` merged. Uses the same measures as the scores (the financial set for lenders and
+    insurers, plus the price trend). Returns ``measures`` (key, pillar, value, industry median,
+    percentile with better = higher, number of peers with the figure, higher_is_better),
+    ``strengths`` (percentile 75 or more) and ``weaknesses`` (25 or less), at most four each,
+    most extreme first.
+    """
+    pillars = {**(FINANCIAL_PILLARS if financial else PILLARS), "trend": TREND}
+    measures: list[dict[str, Any]] = []
+    for pillar, items in pillars.items():
+        for m in items:
+            values = {s: r.get(m.key) for s, r in peers.items()}
+            known = sorted(v for v in values.values() if v is not None)
+            if values.get(symbol) is None or len(known) < MIN_PEERS:
+                continue
+            mid = len(known) // 2
+            median = known[mid] if len(known) % 2 else (known[mid - 1] + known[mid]) / 2
+            measures.append(
+                {
+                    "key": m.key,
+                    "pillar": pillar,
+                    "value": values[symbol],
+                    "median": round(median, 2),
+                    "percentile": _percentiles(values, m).get(symbol),
+                    "peers": len(known),
+                    "higher_is_better": m.higher_is_better,
+                }
+            )
+    ranked = [x for x in measures if x["percentile"] is not None]
+    return {
+        "measures": measures,
+        "strengths": sorted(
+            (x for x in ranked if x["percentile"] >= 75), key=lambda x: -x["percentile"]
+        )[:4],
+        "weaknesses": sorted(
+            (x for x in ranked if x["percentile"] <= 25), key=lambda x: x["percentile"]
+        )[:4],
+    }
