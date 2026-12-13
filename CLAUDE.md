@@ -46,6 +46,10 @@ src/tb_utils/
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
 ├── announcements.py    Gemini reading of NSE filing PDFs: categories worth reading, answer schema, prompt, `ground` (drops
 │                       any number not in the PDF text) — used by tb-research-agent, stored in `announcement_insight`
+├── fundamentals.py     Screener universe: the 55 export columns parsed, derived ratios (P/E vs own 5-year, margin
+│                       expansion, deleveraging, capex pipeline, FCF yield, smart money), our own market metrics
+│                       (trend, relative strength, liquidity, delivery, deals, filings, OI), pillar percentile scores,
+│                       a composite and red/green flags — pure; stored in fundamental_universe by tb-collector
 ├── global_markets.py   Global indices, commodities, currencies and yields stored daily in `global_market_daily`
 │                       (code, Yahoo ticker, region, whether it closes after NSE) — collector fetches, backend compares
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable,
