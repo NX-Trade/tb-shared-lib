@@ -483,7 +483,8 @@ RED_FLAGS: tuple[Rule, ...] = (
     (
         "WEAK_CASH",
         lambda r: (
-            not r.get("financial") and r.get("cfo_ebitda") is not None and r["cfo_ebitda"] < 0.5
+            # Screener's "CFO to EBITDA" is a percentage (TCS 91.8), not a ratio
+            not r.get("financial") and r.get("cfo_ebitda") is not None and r["cfo_ebitda"] < 50
         ),
         "Under half of EBITDA came in as cash",
     ),
