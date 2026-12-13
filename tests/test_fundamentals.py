@@ -173,3 +173,18 @@ def test_atr_with_a_short_history_pairs_each_bar_with_the_one_before():
         bars=bars(5), nifty_closes=[], delivery_pct=[], deals=[], filing_directions=[], oi_by_day=[]
     )
     assert m["atr_pct"] == round(2.0 / 102.0 * 100, 2)  # every bar: high - low = 2, last close 102
+
+
+def test_lenders_are_not_flagged_for_interest_cover_or_cash_conversion():
+    row = {"interest_coverage": 1.2, "cfo_ebitda": 0.1}
+    assert {"THIN_COVER", "WEAK_CASH"} <= set(f.flags(row, f.RED_FLAGS))
+    assert not {"THIN_COVER", "WEAK_CASH"} & set(f.flags(row | {"financial": True}, f.RED_FLAGS))
+
+
+def test_a_quarter_less_bad_than_the_year_is_not_acceleration():
+    assert "ACCELERATING" not in f.flags(
+        {"earnings_acceleration_pp": 30, "q_profit_yoy": -10}, f.GREEN_FLAGS
+    )
+    assert "ACCELERATING" in f.flags(
+        {"earnings_acceleration_pp": 30, "q_profit_yoy": 40}, f.GREEN_FLAGS
+    )

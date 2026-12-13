@@ -434,12 +434,18 @@ RED_FLAGS: tuple[Rule, ...] = (
     ),
     (
         "WEAK_CASH",
-        lambda r: r.get("cfo_ebitda") is not None and r["cfo_ebitda"] < 0.5,
+        lambda r: (
+            not r.get("financial") and r.get("cfo_ebitda") is not None and r["cfo_ebitda"] < 0.5
+        ),
         "Under half of EBITDA came in as cash",
     ),
     (
-        "THIN_COVER",
-        lambda r: r.get("interest_coverage") is not None and r["interest_coverage"] < 2,
+        "THIN_COVER",  # a lender's interest is its cost of goods: not a test for financials
+        lambda r: (
+            not r.get("financial")
+            and r.get("interest_coverage") is not None
+            and r["interest_coverage"] < 2
+        ),
         "Interest coverage below 2",
     ),
     (
@@ -472,9 +478,11 @@ GREEN_FLAGS: tuple[Rule, ...] = (
         "Quarter margin up over 2 points and profit up over 20% YoY",
     ),
     (
-        "ACCELERATING",
-        lambda r: (r.get("earnings_acceleration_pp") or 0) > 15,
-        "Quarter profit growth well above the trailing year's",
+        "ACCELERATING",  # a quarter merely less bad than the year is not acceleration
+        lambda r: (
+            (r.get("earnings_acceleration_pp") or 0) > 15 and (r.get("q_profit_yoy") or 0) > 15
+        ),
+        "Quarter profit up over 15% YoY and growing faster than the trailing year",
     ),
     (
         "CAPACITY_COMING",
@@ -570,8 +578,8 @@ def score_universe(companies: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "market": {k: v for k, v in row.items() if k in MARKET_KEYS},
             "scores": scores[s],
             "industry_rank": industry_rank.get(s),
-            "red_flags": flags(row, RED_FLAGS),
-            "green_flags": flags(row, GREEN_FLAGS),
+            "red_flags": flags(row | {"financial": base[s]["financial"]}, RED_FLAGS),
+            "green_flags": flags(row | {"financial": base[s]["financial"]}, GREEN_FLAGS),
         }
         for s, row in rows.items()
     ]
