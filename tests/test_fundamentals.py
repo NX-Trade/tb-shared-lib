@@ -176,7 +176,7 @@ def test_atr_with_a_short_history_pairs_each_bar_with_the_one_before():
 
 
 def test_lenders_are_not_flagged_for_interest_cover_or_cash_conversion():
-    row = {"interest_coverage": 1.2, "cfo_ebitda": 0.1}
+    row = {"interest_coverage": 1.2, "cfo_ebitda": 30.0}
     assert {"THIN_COVER", "WEAK_CASH"} <= set(f.flags(row, f.RED_FLAGS))
     assert not {"THIN_COVER", "WEAK_CASH"} & set(f.flags(row | {"financial": True}, f.RED_FLAGS))
 
@@ -225,3 +225,8 @@ def test_industry_comparison_ranks_against_peers_with_direction():
     assert {m["key"] for m in out["strengths"]} >= {"roe", "debt_to_equity"}
     assert not any(m["key"] == "roa" for m in out["measures"])  # too few peers with it
     assert out["weaknesses"] == []
+
+
+def test_cash_conversion_is_a_percentage():
+    assert "WEAK_CASH" not in f.flags({"cfo_ebitda": 91.8}, f.RED_FLAGS)  # TCS
+    assert "WEAK_CASH" in f.flags({"cfo_ebitda": 40.0}, f.RED_FLAGS)
