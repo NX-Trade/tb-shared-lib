@@ -188,3 +188,23 @@ def test_a_quarter_less_bad_than_the_year_is_not_acceleration():
     assert "ACCELERATING" in f.flags(
         {"earnings_acceleration_pp": 30, "q_profit_yoy": 40}, f.GREEN_FLAGS
     )
+
+
+def test_clean_daily_bars_adjusts_a_split_and_drops_a_spike():
+    raw = [
+        ("d1", 2100, 2140, 2090, 2130, 100),
+        ("d2", 2130, 2140, 2120, 2132, 100),
+        ("d3", 426, 430, 418, 421, 500),  # 1:5 split
+        ("d4", 421, 430, 418, 425, 500),
+        ("d5", 280, 290, 278, 283, 500),  # bad row from another source
+        ("d6", 425, 432, 420, 430, 500),
+    ]
+    out = f.clean_daily_bars(raw)
+    assert [b[0] for b in out] == ["d1", "d2", "d3", "d4", "d6"]
+    assert out[0][3] == 2130 / 5 and out[0][4] == 500
+    assert out[2][3] == 421
+
+
+def test_clean_daily_bars_keeps_a_real_fall():
+    raw = [("d1", 100, 101, 99, 100, 1), ("d2", 90, 91, 80, 80, 1), ("d3", 80, 82, 79, 81, 1)]
+    assert [b[3] for b in f.clean_daily_bars(raw)] == [100, 80, 81]
