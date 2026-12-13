@@ -53,10 +53,15 @@ def _chunk_message(text: str, max_chars: int = 4000) -> list[str]:
 
 
 class TelegramChannel(StrEnum):
-    """Telegram routing channels (owner, 13 Dec 2026: three chats, one purpose each).
+    """What a message is about. Three Telegram chats carry them (owner, 13 Dec 2026):
 
-    Each resolves to ``TG_{NAME}_CHAT_ID``; a channel with no chat id of its own uses its
-    ``CHANNEL_FALLBACK`` and then ``TG_CHAT_ID``. Always name a channel: DEFAULT is for nothing.
+    * ``TG_INFO_CHAT_ID``   "NX Market Info":      ALPHA
+    * ``TG_TRADES_CHAT_ID`` "NX Trades & Signals": TRADES
+    * ``TG_SYSTEM_CHAT_ID`` "NX System":           ERRORS, SYNC and anything untagged
+
+    The older variables (``TG_ALPHA_CHAT_ID``, ``TG_ERRORS_CHAT_ID``, ``TG_SYNC_CHAT_ID``,
+    ``TG_CHAT_ID``) are still read when the new one is not set, so an old env file keeps working.
+    Always name a channel: DEFAULT is for nothing.
     """
 
     DEFAULT = "DEFAULT"
@@ -72,16 +77,33 @@ class TelegramChannel(StrEnum):
     SYNC = "SYNC"
 
 
-# Where a channel goes when it has no chat id of its own. TRADES went to ALPHA until 13 Dec 2026,
-# so without TG_TRADES_CHAT_ID trade messages stay where they were.
+# The chat each channel is posted to: one env variable per Telegram chat, TG_{CHAT}_CHAT_ID.
+CHANNEL_CHAT: dict[str, str] = {
+    TelegramChannel.ALPHA.value: "INFO",
+    TelegramChannel.TRADES.value: "TRADES",
+    TelegramChannel.ERRORS.value: "SYSTEM",
+    TelegramChannel.SYNC.value: "SYSTEM",
+    TelegramChannel.DEFAULT.value: "SYSTEM",
+}
+
+# Legacy names only (before 13 Dec 2026): where a channel went with no chat id of its own.
 CHANNEL_FALLBACK: dict[str, str] = {
     TelegramChannel.TRADES.value: TelegramChannel.ALPHA.value,
     TelegramChannel.SYNC.value: TelegramChannel.ERRORS.value,
 }
 
 
+def _chat_id_for(channel: str) -> Optional[str]:
+    """``TG_{chat}_CHAT_ID`` for the channel's chat, else the legacy variables, else None."""
+    chat = CHANNEL_CHAT.get(channel)
+    value = (os.getenv(f"TG_{chat}_CHAT_ID") or "").strip() if chat else ""
+    return (
+        value or _channel_env(channel, "CHAT_ID") or (os.getenv("TG_CHAT_ID") or "").strip() or None
+    )
+
+
 def _channel_env(channel: str, kind: str) -> Optional[str]:
-    """``TG_{channel}_{kind}``, else the fallback channel's, else None."""
+    """Legacy ``TG_{channel}_{kind}``, else the fallback channel's, else None."""
     seen: set[str] = set()
     current: Optional[str] = channel
     while current and current != TelegramChannel.DEFAULT.value and current not in seen:
@@ -145,13 +167,11 @@ class TelegramNotifier:
         # Token: explicit -> TG_{CHANNEL}_TOKEN (or its fallback's) -> TG_TOKEN
         self.token = token or _channel_env(self.channel, "TOKEN") or os.getenv("TG_TOKEN")
 
-        # Chat id: explicit -> TG_{CHANNEL}_CHAT_ID (or its fallback's) -> TG_CHAT_ID
+        # Chat id: explicit -> TG_{INFO|TRADES|SYSTEM}_CHAT_ID -> the legacy variables
         if chat_id:
             resolved_id = str(chat_id).strip()
         else:
-            resolved_id = (
-                _channel_env(self.channel, "CHAT_ID") or os.getenv("TG_CHAT_ID", "").strip()
-            )
+            resolved_id = _chat_id_for(self.channel) or ""
 
         # Sanitize Telegram channel/supergroup chat IDs:
         # Telegram channel/supergroup IDs must start with '-100' (e.g. -1001740265319).

@@ -342,3 +342,33 @@ def test_only_beat_tasks_that_run_a_few_times_a_day_are_announced():
     assert not announce_success("x.scan", beat)
     assert not announce_success("x.poll", beat) and not announce_success("x.raw", beat)
     assert not announce_success("x.subtask", beat)  # not in beat: chained or manual
+
+
+def test_three_variables_one_per_telegram_chat():
+    """INFO carries ALPHA, TRADES carries TRADES, SYSTEM carries ERRORS, SYNC and the rest."""
+    env = {
+        "TG_TOKEN": "t",
+        "TG_INFO_CHAT_ID": "-1001",
+        "TG_TRADES_CHAT_ID": "-1002",
+        "TG_SYSTEM_CHAT_ID": "-1003",
+    }
+    expected = {
+        "ALPHA": "-1001",
+        "TRADES": "-1002",
+        "ERRORS": "-1003",
+        "SYNC": "-1003",
+        "DEFAULT": "-1003",
+    }
+    with patch.dict(os.environ, env, clear=True):
+        assert {c: TelegramNotifier(channel=c).chat_id for c in expected} == expected
+
+
+def test_the_new_variables_win_over_the_old_ones():
+    env = {
+        "TG_TOKEN": "t",
+        "TG_SYSTEM_CHAT_ID": "-1003",
+        "TG_ERRORS_CHAT_ID": "-1009",
+        "TG_CHAT_ID": "-1008",
+    }
+    with patch.dict(os.environ, env, clear=True):
+        assert TelegramNotifier(channel=TelegramChannel.ERRORS).chat_id == "-1003"
