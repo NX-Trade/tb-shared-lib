@@ -56,7 +56,8 @@ src/tb_utils/
 │                       walls, news vs price, confirmations, invalidation, implied move): rules.py (pure, thresholds as
 │                       constants), wording.json (every sentence, placeholders only, no logic), view.py (`build_stock_view`).
 │                       Inputs in shares; `futures_oi.volume` is contracts, multiply by the lot. Bump `VIEW_VERSION` when a
-│                       rule, threshold or wording changes. Stored by tb-collector (nightly all stocks, 15 min F&O)
+│                       rule, threshold or wording changes. Stored by tb-collector (nightly all stocks, 15 min F&O) in
+│                       `stock_view` (model `StockView`) and Redis (`get_stock_view_key`); `view_signature` = "changed?"
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable,
 │                       never a `measure_only` one (shadow strategies whose backtest lost: movers, OI build-up)
 ├── signal_alerts.py    Telegram alert text for a new BUY/SELL signal with Gemini's verdict and whether any account trades it;

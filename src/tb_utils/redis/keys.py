@@ -251,3 +251,8 @@ def get_global_performance_cache_key() -> str:
 def get_fundamental_scores_cache_key() -> str:
     """tb-backend's /fundamental-universe/scores response (the scored universe)."""
     return "market_data:cache:fundamental_scores"
+
+
+def get_stock_view_key(kind: str, symbol: str) -> str:
+    """The latest stock view (tb_utils.stock_view) of one symbol; kind DAILY or INTRADAY."""
+    return f"stock_view:{kind.lower()}:{symbol.upper()}"

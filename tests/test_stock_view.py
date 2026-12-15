@@ -312,3 +312,18 @@ def test_a_trending_stock_has_no_range():
     )
     assert view["setup"] == "TRENDING_UP" and view["range"] is None
     assert view["invalidation"]["weak"] < view["price"]
+
+
+def test_the_signature_ignores_price_noise_but_not_a_new_picture():
+    from tb_utils.stock_view import view_signature
+
+    first = build_stock_view(_lt_inputs(INTRADAY))
+    moved = _lt_inputs(INTRADAY)
+    moved.live = LiveState(**{**moved.live.__dict__, "price": 4249.0})
+    second = build_stock_view(moved)
+    assert second["price"] != first["price"]
+    assert view_signature(first) == view_signature(second)
+
+    broke = _lt_inputs(INTRADAY)
+    broke.live = LiveState(**{**broke.live.__dict__, "price": 4275.0})
+    assert view_signature(build_stock_view(broke)) != view_signature(first)
