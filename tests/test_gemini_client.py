@@ -14,6 +14,7 @@ from tb_utils.http.errors import (
     GeminiSchemaInvalid,
     GeminiTimeout,
     RateLimited,
+    UpstreamBadRequest,
     UpstreamTimeout,
     UpstreamUnavailable,
 )
@@ -262,6 +263,29 @@ class TestKeyFailover:
         assert len(external.calls) == calls_after_first  # the second call never reached Gemini
         assert redis.get("gemini:quota_cooldown") == "1"
         assert any("quota exhausted" in str(c) for c in alert.call_args_list)
+
+    def test_a_402_credits_depleted_moves_to_the_next_key(self):
+        """A prepaid key out of credits answers 402, not 429: it must fail over too (14 Dec 2026)."""
+        depleted = UpstreamBadRequest("Payment Required", provider="GEMINI", status_code=402)
+        gemini, external, redis = client([depleted, answer()])
+        with patch("tb_utils.http.gemini.send_telegram_alert"):
+            result = gemini.generate("s", "u", SCHEMA)
+        assert [c["headers"]["x-goog-api-key"] for c in external.calls] == ["key-one", "key-two"]
+        assert result.key_index == 1 and redis.get("gemini:active_key_index") == "1"
+
+    def test_402_on_every_key_pauses_calls(self):
+        depleted = UpstreamBadRequest("Payment Required", provider="GEMINI", status_code=402)
+        gemini, _, redis = client([depleted, depleted])
+        with patch("tb_utils.http.gemini.send_telegram_alert"), pytest.raises(GeminiRateLimited):
+            gemini.generate("s", "u", SCHEMA)
+        assert redis.get("gemini:quota_cooldown") == "1"
+
+    def test_any_other_400_does_not_switch_key(self):
+        bad = UpstreamBadRequest("Bad Request", provider="GEMINI", status_code=400)
+        gemini, external, _ = client([bad, answer()])
+        with pytest.raises(UpstreamBadRequest):
+            gemini.generate("s", "u", SCHEMA)
+        assert len(external.calls) == 1
 
     def test_our_own_limiter_does_not_burn_the_other_key(self):
         gemini, external, redis = client([RateLimited("per-second budget", provider="GEMINI")])

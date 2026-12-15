@@ -5,7 +5,7 @@ broken and stored (redacted, compressed) in ``external_api_request`` under one c
 module adds what is specific to Gemini and must not be reinvented per caller:
 
 * **Several API keys**, from ``GEMINI_API_KEY`` (one key, a comma list, or a tuple of strings). The
-  first is used until Gemini answers 429 (quota); the client then moves to the next, remembers that
+  first is used until Gemini answers 429 (quota) or 402 (prepaid credits depleted); the client then moves to the next, remembers that
   in Redis for every worker (for six hours, so a reset free key is tried again), and alerts once an
   hour. Put a paid key last. Keys are sent in the
   ``x-goog-api-key`` header (redacted on the way into storage), never in the URL.
@@ -42,6 +42,7 @@ from tb_utils.http.errors import (
     GeminiSchemaInvalid,
     GeminiTimeout,
     RateLimited,
+    UpstreamBadRequest,
     UpstreamTimeout,
     UpstreamUnavailable,
 )
@@ -64,6 +65,9 @@ COUNTER_TTL_SECONDS = 3 * 24 * 3600
 ACTIVE_KEY_TTL_SECONDS = 6 * 3600
 MAX_KEY_VARS = 9  # GEMINI_API_KEY, then the older GEMINI_API_KEY_1 .. _9
 QUOTA_COOLDOWN_SECONDS = 600  # pause after every key reports its quota exhausted
+# Statuses that mean "this key cannot be used now, another may": 429 quota, 402 prepaid credits
+# depleted (a billing project out of money answers 402 RESOURCE_EXHAUSTED, not 429).
+KEY_EXHAUSTED_STATUSES = (402, 429)
 ALERT_DEBOUNCE_SECONDS = 3600
 
 
@@ -258,9 +262,26 @@ class GeminiClient:
                     correlation_id=correlation_id,
                     timeout=self._timeout,
                 )
+            except UpstreamBadRequest as exc:
+                if exc.status_code not in KEY_EXHAUSTED_STATUSES:
+                    raise
+                other = self._next_untried(index, tried)
+                if other is None:
+                    self._start_cooldown()
+                    raise GeminiRateLimited(
+                        "Gemini credits or quota exhausted on every key",
+                        provider="GEMINI",
+                        status_code=exc.status_code,
+                        correlation_id=correlation_id,
+                    ) from exc
+                logger.warning(
+                    "Gemini key %s refused (%s); switching key", index + 1, exc.status_code
+                )
+                self._switch_key(other)
+                continue
             except RateLimited as exc:
                 if (
-                    exc.status_code != 429
+                    exc.status_code not in KEY_EXHAUSTED_STATUSES
                 ):  # our own limiter, not Gemini's quota: do not burn the other key
                     raise GeminiRateLimited(
                         exc.message,
@@ -413,7 +434,8 @@ class GeminiClient:
         # Expires, so a free key that has reset is tried again instead of staying on a later one.
         self._redis.set(get_gemini_active_key_key(), index, ex=ACTIVE_KEY_TTL_SECONDS)
         self._alert_once(
-            "key_failover", f"🔑 <b>Gemini quota hit</b>: switched to API key {index + 1}."
+            "key_failover",
+            f"🔑 <b>Gemini quota or credits exhausted</b>: switched to API key {index + 1}.",
         )
 
     def _alert_once(self, kind: str, message: str) -> None:
