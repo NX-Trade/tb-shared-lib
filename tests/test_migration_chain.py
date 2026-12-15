@@ -116,4 +116,13 @@ def test_news_sectors_migration_adds_one_nullable_column_and_backfills_nothing()
 
 def test_the_chain_has_one_head():
     """Two heads (or a reused revision id) make `alembic upgrade head` fail on deploy."""
-    assert _scripts().get_heads() == ["e5f6a7b8c9d0"]
+    assert _scripts().get_heads() == ["f6a7b8c9d0e1"]
+
+
+def test_stock_view_migration_creates_one_table_and_inserts_nothing():
+    revision = _scripts().get_revision("f6a7b8c9d0e1")
+    assert revision.down_revision == "e5f6a7b8c9d0"
+    source = (ALEMBIC_DIR / "versions" / "f6a7b8c9d0e1_add_stock_view.py").read_text(
+        encoding="utf-8"
+    )
+    assert "create_table" in source and "op.execute" not in source

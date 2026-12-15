@@ -15,7 +15,7 @@ from tb_utils.stock_view.inputs import (
     StockViewInputs,
     StrikeRow,
 )
-from tb_utils.stock_view.view import VIEW_VERSION, build_stock_view, render, wording
+from tb_utils.stock_view.view import VIEW_VERSION, build_stock_view, render, view_signature, wording
 
 __all__ = [
     "DAILY",
@@ -30,5 +30,6 @@ __all__ = [
     "StrikeRow",
     "build_stock_view",
     "render",
+    "view_signature",
     "wording",
 ]

@@ -57,6 +57,7 @@ from .nse_reference import (
 )
 from .platform_setting import PlatformSetting, PlatformSettingHistory
 from .signal import SignalCandidate
+from .stock_view import StockView
 from .system import RegimeLog, SystemLog, SystemMetric, TaskLog
 from .trading import (
     ExecutionAttempt,
@@ -111,6 +112,7 @@ __all__ = [
     "FundamentalUniverse",
     "HistoricalValuation",
     "IndexOutlook",
+    "StockView",
     "PlatformSetting",
     "PlatformSettingHistory",
     "SystemLog",

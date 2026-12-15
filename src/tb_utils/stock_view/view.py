@@ -6,6 +6,7 @@ The returned dict is what the jobs store (``stock_view`` table, Redis) and the A
 """
 
 import datetime as dt
+import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -348,3 +349,19 @@ def build_stock_view(inputs: StockViewInputs) -> Optional[dict[str, Any]]:
         "implied_move": {**_plain(move), "text": render("IMPLIED_MOVE", move)} if move else None,
         "options_as_of": inputs.options.as_of.isoformat() if inputs.options else None,
     }
+
+
+def view_signature(view: dict[str, Any]) -> str:
+    """What makes two views of a stock different: the setup and its level, which rules sit on
+    which side, and which confirmations are met. Prices and counts moving inside the same picture
+    do not change it, so an intraday row is stored only when the picture changes."""
+    parts = [
+        str(view["version"]),
+        view["setup"],
+        view["direction"],
+        f"{view['level']:.2f}",
+        ",".join(sorted(i["rule"] for i in view["for"])),
+        ",".join(sorted(i["rule"] for i in view["against"])),
+        ",".join(f"{c['rule']}={int(c['met'])}" for c in view["confirm"]),
+    ]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()
