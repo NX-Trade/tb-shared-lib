@@ -72,6 +72,9 @@ version = {attr = "tb_utils.__version__"}
 where = ["src"]
 include = ["tb_utils*"]
 
+[tool.setuptools.package-data]
+tb_utils = ["py.typed", "stock_view/*.json"]
+
 [tool.black]
 line-length = 100
 target-version = ["py38", "py39", "py310", "py311", "py312"]

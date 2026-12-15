@@ -52,6 +52,11 @@ src/tb_utils/
 │                       a composite and red/green flags — pure; stored in fundamental_universe by tb-collector
 ├── global_markets.py   Global indices, commodities, currencies and yields stored daily in `global_market_daily`
 │                       (code, Yahoo ticker, region, whether it closes after NSE) — collector fetches, backend compares
+├── stock_view/         Per-stock view (range, rejections, swings, relative strength, futures build-up, delivery, option
+│                       walls, news vs price, confirmations, invalidation, implied move): rules.py (pure, thresholds as
+│                       constants), wording.json (every sentence, placeholders only, no logic), view.py (`build_stock_view`).
+│                       Inputs in shares; `futures_oi.volume` is contracts, multiply by the lot. Bump `VIEW_VERSION` when a
+│                       rule, threshold or wording changes. Stored by tb-collector (nightly all stocks, 15 min F&O)
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable,
 │                       never a `measure_only` one (shadow strategies whose backtest lost: movers, OI build-up)
 ├── signal_alerts.py    Telegram alert text for a new BUY/SELL signal with Gemini's verdict and whether any account trades it;
