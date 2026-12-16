@@ -33,7 +33,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from tb_utils.http.breaker import BreakerConfig
+from tb_utils.http.breaker import BreakerConfig, RedisCircuitBreaker
 from tb_utils.http.client import ExternalClient
 from tb_utils.http.errors import (
     CircuitOpen,
@@ -47,7 +47,7 @@ from tb_utils.http.errors import (
     UpstreamTimeout,
     UpstreamUnavailable,
 )
-from tb_utils.http.providers import ApiProviderEnum
+from tb_utils.http.providers import ApiProviderEnum, classify_endpoint
 from tb_utils.redis.keys import (
     get_gemini_active_key_key,
     get_gemini_alert_key,
@@ -168,6 +168,18 @@ def _today_ist() -> str:
 # Gemini's 503s ("model is experiencing high demand") come in spells of many minutes: a 60 s
 # breaker only let each job retry into the same outage. Stay open 10 minutes after 5 failures.
 GEMINI_BREAKER = BreakerConfig(max_failures=5, reset_timeout_seconds=600.0)
+
+
+def gemini_breaker_open(redis_client: Any) -> bool:
+    """True while Gemini's shared breaker is OPEN: no Gemini call can be made, so no verdict can arrive.
+
+    Read only (never moves the breaker to HALF_OPEN); False when Redis cannot be read.
+    """
+    endpoint_class = classify_endpoint(ApiProviderEnum.GEMINI, BASE_URL)
+    breaker = RedisCircuitBreaker(
+        redis_client, ApiProviderEnum.GEMINI.name, str(endpoint_class), GEMINI_BREAKER
+    )
+    return breaker.is_open()
 
 
 class GeminiClient:

@@ -91,6 +91,23 @@ class RedisCircuitBreaker:
             return BreakerState.HALF_OPEN
         return BreakerState.OPEN
 
+    def is_open(self) -> bool:
+        """True while fully OPEN and the timeout has not run out. Read only: never moves the state.
+
+        For callers that only need to know (e.g. the trade engine deciding not to wait for a
+        verdict that cannot come). Any failure to read reads as not open.
+        """
+        try:
+            raw = self._redis.hgetall(self._key)
+            data = {_text(k): _text(v) for k, v in (raw or {}).items()}
+            if int(data.get("state", BreakerState.CLOSED)) != BreakerState.OPEN:
+                return False
+            opened_at = float(data.get("opened_at", 0.0))
+        except Exception:
+            logger.warning("Breaker %s unreadable — reading as not open", self._key, exc_info=True)
+            return False
+        return time.time() - opened_at < self._config.reset_timeout_seconds
+
     def allows_request(self) -> bool:
         """False only when the breaker is fully OPEN."""
         return self.state() is not BreakerState.OPEN
