@@ -47,7 +47,7 @@ from tb_utils.http.providers import (
     limits_for,
 )
 from tb_utils.http.telemetry import CallRecord, save
-from tb_utils.telegram import send_telegram_alert
+from tb_utils.telegram import escape_html, send_telegram_alert
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,36 @@ BACKOFF_BASE_SECONDS = 0.5
 
 # Endpoint classes where an automatic retry could duplicate a side effect.
 NON_IDEMPOTENT_CLASSES = frozenset({"order", "gtt"})
+
+
+ALERT_REASON_CHARS = 300
+
+
+def _failure_reason(response: requests.Response) -> str:
+    """HTTP status plus the provider's own message (Google: "experiencing high demand")."""
+    status = f"HTTP {response.status_code}"
+    try:
+        body = response.json()
+    except (ValueError, TypeError):
+        body = None
+    message = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict):
+            message = error.get("message") or error.get("status")
+        elif isinstance(error, str):
+            message = error
+        message = message or body.get("message")
+    if not message:
+        message = response.reason or (response.text or "").strip()[:200]
+    return f"{status}: {message}" if message else status
+
+
+def _duration(seconds: float) -> str:
+    """60 -> '60s', 600 -> '10 min'."""
+    if seconds >= 120 and seconds % 60 == 0:
+        return f"{seconds / 60:.0f} min"
+    return f"{seconds:.0f}s"
 
 
 class ExternalClient:
@@ -343,7 +373,7 @@ class ExternalClient:
         record.error_code = str(response.status_code)
         record.error_message = (response.reason or "")[:500]
         self._save(record)
-        self._on_failure(breaker)
+        self._on_failure(breaker, _failure_reason(response))
 
         error_type = classify_status(response.status_code)
         raise error_type(
@@ -370,18 +400,21 @@ class ExternalClient:
         record.error_code = error_code
         record.error_message = message[:500]
         self._save(record)
-        self._on_failure(breaker)
+        self._on_failure(breaker, f"{error_code}: {message}" if message else error_code)
 
-    def _on_failure(self, breaker: RedisCircuitBreaker) -> None:
-        """Count the failure and alert once on the CLOSED → OPEN edge."""
+    def _on_failure(self, breaker: RedisCircuitBreaker, reason: str = "") -> None:
+        """Count the failure and alert when it opens the breaker, with the last failure's reason."""
         if breaker.record_failure() is not BreakerState.OPEN:
             return
 
-        send_telegram_alert(
-            f"🔴 <b>Circuit Breaker OPEN</b>\n"
-            f"<b>Provider:</b> {self._provider.name}\n"
-            f"<b>Blocking for:</b> {self._breaker_config.reset_timeout_seconds:.0f}s"
-        )
+        lines = [
+            "🔴 <b>Circuit Breaker OPEN</b>",
+            f"<b>Provider:</b> {self._provider.name}",
+            f"<b>Blocking for:</b> {_duration(self._breaker_config.reset_timeout_seconds)}",
+        ]
+        if reason:
+            lines.append(f"<b>Last error:</b> {escape_html(reason[:ALERT_REASON_CHARS])}")
+        send_telegram_alert("\n".join(lines))
 
     def _breaker(self, endpoint_class: str) -> RedisCircuitBreaker:
         return RedisCircuitBreaker(

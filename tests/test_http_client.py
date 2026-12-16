@@ -435,6 +435,44 @@ def test_open_breaker_blocks_without_calling_the_provider(redis_client):
     sender.assert_not_called()
 
 
+def test_breaker_alert_carries_the_providers_error_message(redis_client):
+    """The Telegram alert says why: Gemini's 503 body, not just "OPEN"."""
+    body = json.dumps(
+        {
+            "error": {
+                "code": 503,
+                "message": "This model is currently experiencing high demand.",
+                "status": "UNAVAILABLE",
+            }
+        }
+    )
+    response = _response(status=503, body=body, reason="Service Unavailable")
+    response.json = lambda: json.loads(body)
+    client = _client(
+        redis_client,
+        breaker_config=BreakerConfig(max_failures=1, reset_timeout_seconds=600),
+        max_attempts=1,
+    )
+    with patch(f"{CLIENT}.send_telegram_alert") as alert:
+        with patch.object(client._http, "request", return_value=response):
+            with pytest.raises(UpstreamUnavailable):
+                client.get("https://api.upstox.com/v2/user/profile")
+
+    text = alert.call_args.args[0]
+    assert "HTTP 503: This model is currently experiencing high demand." in text
+    assert "10 min" in text
+
+
+def test_breaker_alert_on_timeout_says_it_timed_out(redis_client):
+    client = _client(redis_client, breaker_config=BreakerConfig(max_failures=1), max_attempts=1)
+    with patch(f"{CLIENT}.send_telegram_alert") as alert:
+        with patch.object(client._http, "request", side_effect=requests.Timeout("read timeout=60")):
+            with pytest.raises(UpstreamTimeout):
+                client.get("https://api.upstox.com/v2/user/profile")
+
+    assert "<b>Last error:</b> timeout: read timeout=60" in alert.call_args.args[0]
+
+
 def test_rate_limit_refusal_does_not_call_the_provider(redis_client):
     client = _client(redis_client)
     # Burn the historical budget (4/s) for this endpoint class.
