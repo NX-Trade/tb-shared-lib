@@ -16,9 +16,7 @@ from tb_utils.stock_view import rules
 from tb_utils.stock_view.inputs import INTRADAY, StockViewInputs
 from tb_utils.utils.fno_buildup import OIBuildupEnum
 
-VIEW_VERSION = (
-    1  # bump when a rule, threshold or wording changes: views of two versions are not comparable
-)
+VIEW_VERSION = 2  # 2 (16 Dec 2026): high delivery needs a clear move and normal volume; block deals. Bump when a rule, threshold or wording changes: views of two versions are not comparable
 
 UP, DOWN = "UP", "DOWN"
 _PRICE_KEYS = {
@@ -37,10 +35,11 @@ _PRICE_KEYS = {
     "high",
     "straddle",
     "price",
+    "avg_price",
 }
-_QTY_KEYS = {"oi", "from_oi", "to_oi", "buy_qty", "sell_qty"}
+_QTY_KEYS = {"oi", "from_oi", "to_oi", "buy_qty", "sell_qty", "quantity"}
 _SIGNED_QTY_KEYS = {"change", "ce_chg", "pe_chg"}
-_PLAIN_PCT_KEYS = {"pct", "average_pct"}
+_PLAIN_PCT_KEYS = {"pct", "average_pct", "typical_move_pct"}
 _RATIO_KEYS = {"range_ratio", "volume_ratio", "ratio", "target"}
 
 
@@ -89,6 +88,10 @@ def _fmt(key: str, value: Any) -> str:
         return fmt_qty(float(value))
     if key in _SIGNED_QTY_KEYS:
         return fmt_qty(float(value), signed=True)
+    if key == "stake_pct":
+        return f"{float(value):.2f}%"
+    if key == "value_cr":
+        return f"₹{float(value):,.0f} cr"
     if key in _PLAIN_PCT_KEYS:
         return f"{float(value):.1f}%"
     if key.endswith("_pct"):
@@ -281,6 +284,7 @@ def build_stock_view(inputs: StockViewInputs) -> Optional[dict[str, Any]]:
         rules.order_book(live),
         *rules.option_statements(inputs.options, walls),
         rules.news_reaction(bars, inputs.filings, price, today),
+        *rules.block_deals(inputs.block_deals, inputs.shares_outstanding, today),
         rules.coil(bars),
     ]
     sign = 1 if direction == UP else -1

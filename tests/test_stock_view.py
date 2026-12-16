@@ -13,6 +13,7 @@ from tb_utils.stock_view import (
     INTRADAY,
     VIEW_VERSION,
     Bar,
+    BlockDeal,
     Filing,
     FuturesDay,
     LiveState,
@@ -147,6 +148,47 @@ def test_delivery_high_on_an_up_day():
     pct[bars[-1].day] = 60.0
     stmt = rules.delivery(bars, pct)
     assert stmt.rule == "DELIVERY_HIGH_UP" and stmt.bias == +1
+
+
+def test_high_delivery_without_a_clear_move_names_no_winner():
+    closes = [100 + (2 if i % 2 else 0) for i in range(24)] + [
+        102.2
+    ]  # typical move ~2%, last +0.2%
+    bars = bars_from(closes)
+    pct = {b.day: 40.0 for b in bars}
+    pct[bars[-1].day] = 60.0
+    stmt = rules.delivery(bars, pct)
+    assert stmt.rule == "DELIVERY_HIGH_NO_MOVE" and stmt.bias == 0
+
+
+def test_high_delivery_on_light_volume_is_not_read():
+    bars = bars_from(trend(25, 100, 1))
+    last = bars[-1]
+    bars[-1] = Bar(
+        last.day, last.open, last.high, last.low, last.close, 500.0
+    )  # half the usual volume
+    pct = {b.day: 40.0 for b in bars}
+    pct[last.day] = 60.0
+    stmt = rules.delivery(bars, pct)
+    assert stmt.rule == "DELIVERY_HIGH_LIGHT_VOLUME" and stmt.bias == 0
+
+
+def test_block_deals_are_context_with_the_stake():
+    today = dt.date(2026, 12, 14)
+    deals = [
+        BlockDeal(dt.date(2026, 12, 10), "BCP TOPCO IX PTE. LTD.", "SELL", 2e7, 2772.3),
+        BlockDeal(dt.date(2026, 12, 10), "ICICI PRUDENTIAL MUTUAL FUND", "BUY", 2.36e6, 2772.3),
+        BlockDeal(dt.date(2026, 12, 10), "SMALL BUYER", "BUY", 1e5, 2772.3),
+        BlockDeal(dt.date(2026, 10, 1), "OLD SELLER", "SELL", 9e7, 2000.0),  # older than 30 days
+    ]
+    out = rules.block_deals(deals, 1.9e8, today)
+    assert [s.rule for s in out] == ["BLOCK_SOLD", "BLOCK_BOUGHT"] and all(s.bias == 0 for s in out)
+    text = render(out[0].rule, out[0].params)
+    assert (
+        text
+        == "Block deal: Bcp Topco Ix Pte. Ltd. sold 2.00 Cr shares, 10.53% of the company (₹5,545 cr), at about 2,772 on 10 Dec."
+    )
+    assert rules.block_deals(deals, None, today)[0].rule == "BLOCK_SOLD_NO_STAKE"
 
 
 def test_volume_baseline_ignores_a_rollover_spike():

@@ -74,6 +74,17 @@ class Filing:
 
 
 @dataclass(frozen=True)
+class BlockDeal:
+    """One block deal (NSE ``block_deals``): a negotiated trade of at least ₹25 cr in the block window."""
+
+    day: dt.date
+    client: str
+    side: str  # BUY / SELL
+    quantity: float  # shares
+    price: float
+
+
+@dataclass(frozen=True)
 class LiveState:
     """The session so far (intraday views only)."""
 
@@ -101,3 +112,5 @@ class StockViewInputs:
     filings: list[Filing] = field(default_factory=list)
     live: Optional[LiveState] = None
     regime: Optional[str] = None  # HMM label: CALM / TRANSITION / TURBULENT
+    block_deals: list[BlockDeal] = field(default_factory=list)  # any order
+    shares_outstanding: Optional[float] = None  # for "x% of the company"; None leaves the share out
