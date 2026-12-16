@@ -33,7 +33,10 @@ def get_tradable_symbols(db: Session) -> set[str]:
         both sources are empty (should not happen in production).
     """
     fno_symbols: set[str] = {
-        r[0] for r in db.query(Instrument.symbol).filter(Instrument.is_fno == 1).all()
+        r[0]
+        for r in db.query(Instrument.symbol)
+        .filter(Instrument.is_fno == 1, Instrument.is_active.is_(True))
+        .all()
     }
     fund_symbols: set[str] = {
         r[0]
@@ -108,7 +111,10 @@ def get_tradable_fno_symbols(db: Session) -> list[str]:
         Sorted list of symbol strings suitable for option chain ingestion.
     """
     fno_symbols: set[str] = {
-        r[0] for r in db.query(Instrument.symbol).filter(Instrument.is_fno == 1).all()
+        r[0]
+        for r in db.query(Instrument.symbol)
+        .filter(Instrument.is_fno == 1, Instrument.is_active.is_(True))
+        .all()
     }
     fund_symbols: set[str] = {
         r[0]
@@ -147,7 +153,7 @@ def get_fno_stock_symbols(db: Session) -> list[str]:
     rows = (
         db.query(Instrument.symbol)
         .filter(Instrument.is_fno == 1)
-        .filter(func.coalesce(Instrument.is_index, 0) == 0)
+        .filter(func.coalesce(Instrument.is_index, 0) == 0, Instrument.is_active.is_(True))
         .distinct()
         .all()
     )

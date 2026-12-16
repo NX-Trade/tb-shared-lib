@@ -91,7 +91,7 @@ SELECT
 FROM TodayMetrics tm
 LEFT JOIN YesterdayMetrics ym ON tm.symbol = ym.symbol
 JOIN instrument i ON tm.symbol = i.symbol
-WHERE i.is_fno = 1 AND i.is_index = 0
+WHERE i.is_fno = 1 AND i.is_index = 0 AND i.is_active
 ORDER BY ABS(CASE WHEN ym.total_oi > 0 THEN ((tm.total_oi - ym.total_oi) / ym.total_oi) * 100 ELSE 0 END) DESC;
 """
 

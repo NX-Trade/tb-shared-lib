@@ -1,6 +1,6 @@
 """Instrument Master Model."""
 
-from sqlalchemy import Column, DateTime, Integer, SmallInteger, String
+from sqlalchemy import Boolean, Column, Date, DateTime, Integer, SmallInteger, String, text
 from sqlalchemy.sql import func
 
 from .base import Base, PostgresUpsertMixin
@@ -37,6 +37,14 @@ class Instrument(Base, PostgresUpsertMixin):
     # without one, overriding the server default and failing the constraint —
     # scripts/4_load_historical_index_data.py hit this creating a new index row.
     lot_size = Column(Integer, nullable=False, default=0, server_default="0")
+    # Still listed on NSE (16 Dec 2026). tb-collector's instrument sync sets it false, with ``delisted_on``, when a
+    # stock leaves the Upstox equity list (a merger, a delisting), and true again if it comes back. The row and its
+    # price history stay, so backtests keep stocks that later delisted; anything that picks stocks to fetch or
+    # trade filters on it.
+    is_active = Column(
+        Boolean, nullable=False, default=True, server_default=text("true"), index=True
+    )
+    delisted_on = Column(Date, nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

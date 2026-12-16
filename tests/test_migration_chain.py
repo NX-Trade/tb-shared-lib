@@ -116,7 +116,7 @@ def test_news_sectors_migration_adds_one_nullable_column_and_backfills_nothing()
 
 def test_the_chain_has_one_head():
     """Two heads (or a reused revision id) make `alembic upgrade head` fail on deploy."""
-    assert _scripts().get_heads() == ["b8c9d0e1f2a3"]
+    assert _scripts().get_heads() == ["c9d0e1f2a3b4"]
 
 
 def test_stock_view_migration_creates_one_table_and_inserts_nothing():
@@ -135,3 +135,14 @@ def test_market_event_migration_creates_one_table_and_inserts_nothing():
         encoding="utf-8"
     )
     assert "create_table" in source and "op.execute" not in source
+
+
+def test_instrument_is_active_migration_adds_columns_and_backfills_nothing():
+    """Every row starts active; the collector's sync marks the delisted ones."""
+    revision = _scripts().get_revision("c9d0e1f2a3b4")
+    assert revision.down_revision == "b8c9d0e1f2a3"
+    source = (ALEMBIC_DIR / "versions" / "c9d0e1f2a3b4_add_instrument_is_active.py").read_text(
+        encoding="utf-8"
+    )
+    assert "add_column" in source and 'server_default=sa.text("true")' in source
+    assert "op.execute" not in source
