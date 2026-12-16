@@ -47,6 +47,7 @@ from .market_data import (
     News,
     ParticipantOI,
 )
+from .market_event import MarketEvent
 from .nse_reference import (
     FnoBanList,
     FnoBanSync,
@@ -113,6 +114,7 @@ __all__ = [
     "HistoricalValuation",
     "IndexOutlook",
     "StockView",
+    "MarketEvent",
     "PlatformSetting",
     "PlatformSettingHistory",
     "SystemLog",

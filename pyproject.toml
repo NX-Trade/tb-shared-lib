@@ -73,7 +73,7 @@ where = ["src"]
 include = ["tb_utils*"]
 
 [tool.setuptools.package-data]
-tb_utils = ["py.typed", "stock_view/*.json"]
+tb_utils = ["py.typed", "stock_view/*.json", "market_events.json"]
 
 [tool.black]
 line-length = 100

@@ -1,0 +1,1050 @@
+{
+ "_comment": "Curated market-wide events (owner request 15 Dec 2026). Dates checked against the sources listed. date/time are local to tz; india_session is computed unless given (special sessions). Add new dates here; tb-collector's sync_market_events loads them.",
+ "sources": {
+  "RBI_POLICY": "https://www.rbi.org.in (MPC resolutions; 2026-27 schedule press release 23 Mar 2026)",
+  "FOMC": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (2027: revised schedule 12 Nov 2026)",
+  "UNION_BUDGET": "https://www.indiabudget.gov.in",
+  "ELECTION_RESULT": "https://results.eci.gov.in",
+  "EXIT_POLL": "https://eci.gov.in",
+  "US_ELECTION": "https://www.fec.gov"
+ },
+ "events": [
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-01-26",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2022-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2022-23",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-02-10",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2022-03-10",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Uttar Pradesh, Punjab, Uttarakhand, Goa, Manipur",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-03-16",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-04-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-05-04",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-05-04",
+   "time": "14:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision (unscheduled)",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "notes": "Off-cycle 40 bp hike announced at 14:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-06-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-06-15",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-07-27",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-08-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-09-21",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-09-30",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-11-02",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2022-12-07",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2022-12-08",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Gujarat, Himachal Pradesh",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2022-12-14",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-02-01",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2023-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2023-24",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-02-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2023-03-02",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Tripura, Meghalaya, Nagaland",
+   "importance": "LOW",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-03-22",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-04-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-05-03",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2023-05-13",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Karnataka",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Saturday: counted on a closed day"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-06-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-06-14",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-07-26",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-08-10",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-09-20",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-10-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-11-01",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2023-12-03",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Madhya Pradesh, Rajasthan, Chhattisgarh, Telangana",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Sunday: counted on a closed day"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2023-12-04",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Mizoram",
+   "importance": "LOW",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2023-12-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2023-12-13",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-01-31",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2024-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Interim Union Budget 2024-25",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-02-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-03-20",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-04-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-05-01",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "EXIT_POLL",
+   "country": "IN",
+   "date": "2024-06-01",
+   "time": "18:30",
+   "tz": "Asia/Kolkata",
+   "title": "Lok Sabha exit polls",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "notes": "Saturday evening; NIFTY gapped up on 3 June"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2024-06-04",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Lok Sabha general election results (with Andhra Pradesh, Odisha assemblies)",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-06-07",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-06-12",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2024-07-23",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2024-25",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-07-31",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-08-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-09-18",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2024-10-08",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Haryana, Jammu and Kashmir",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-10-09",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "US_ELECTION",
+   "country": "US",
+   "date": "2024-11-05",
+   "time": "20:00",
+   "tz": "America/New_York",
+   "title": "US presidential election",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "notes": "Result known during the Indian session of 6 November"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-11-07",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2024-11-23",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Maharashtra, Jharkhand",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Saturday: counted on a closed day"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2024-12-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2024-12-18",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-01-29",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2025-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2025-26",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "india_session": "2025-02-01",
+   "notes": "Saturday: NSE held a special session"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-02-07",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2025-02-08",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Delhi",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Saturday: counted on a closed day"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-03-19",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-04-09",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-05-07",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-06-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-06-18",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-07-30",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-08-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-09-17",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-10-01",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-10-29",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2025-11-14",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: Bihar",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2025-12-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2025-12-10",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-01-28",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2026-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2026-27",
+   "importance": "HIGH",
+   "status": "CONFIRMED",
+   "india_session": "2026-02-01",
+   "notes": "Sunday: NSE held a special session"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-02-06",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-03-18",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-04-08",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-04-29",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "ELECTION_RESULT",
+   "country": "IN",
+   "date": "2026-05-04",
+   "time": "08:00",
+   "tz": "Asia/Kolkata",
+   "title": "Assembly results: West Bengal, Tamil Nadu, Kerala, Assam, Puducherry",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED",
+   "notes": "Counting from 08:00 IST"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-06-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-06-17",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-07-29",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-08-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-09-16",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-10-07",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-10-28",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "US_ELECTION",
+   "country": "US",
+   "date": "2026-11-03",
+   "time": "20:00",
+   "tz": "America/New_York",
+   "title": "US midterm elections",
+   "importance": "MEDIUM",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2026-12-04",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2026-12-09",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-01-27",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "UNION_BUDGET",
+   "country": "IN",
+   "date": "2027-02-01",
+   "time": "11:00",
+   "tz": "Asia/Kolkata",
+   "title": "Union Budget 2027-28",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "By convention on 1 February; not yet announced"
+  },
+  {
+   "type": "RBI_POLICY",
+   "country": "IN",
+   "date": "2027-02-05",
+   "time": "10:00",
+   "tz": "Asia/Kolkata",
+   "title": "RBI monetary policy decision",
+   "importance": "HIGH",
+   "status": "CONFIRMED"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-03-17",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-04-28",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-06-09",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-07-28",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-09-15",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  },
+  {
+   "type": "FOMC",
+   "country": "US",
+   "date": "2027-11-17",
+   "time": "14:00",
+   "tz": "America/New_York",
+   "title": "FOMC rate decision",
+   "importance": "HIGH",
+   "status": "TENTATIVE",
+   "notes": "Fed's revised tentative 2027 schedule (12 Nov 2026); the 26-27 Oct strategy meeting has no rate decision"
+  }
+ ]
+}

@@ -58,6 +58,9 @@ src/tb_utils/
 │                       Inputs in shares; `futures_oi.volume` is contracts, multiply by the lot. Bump `VIEW_VERSION` when a
 │                       rule, threshold or wording changes. Stored by tb-collector (nightly all stocks, 15 min F&O) in
 │                       `stock_view` (model `StockView`) and Redis (`get_stock_view_key`); `view_signature` = "changed?"
+├── market_events.py    Market-wide events (RBI policy, FOMC, Union Budget, elections) from market_events.json, a curated
+│                       source-checked list; `india_session` = first NSE session that can react (FOMC lands after the close).
+│                       Loaded into `market_event` (model `MarketEvent`) by tb-collector's sync_market_events. Add dates in the JSON
 ├── strategy_catalog.py Every signal strategy name: LIVE / SHADOW / RETIRED, rule, evidence; only LIVE/SHADOW subscribable,
 │                       never a `measure_only` one (shadow strategies whose backtest lost: movers, OI build-up)
 ├── signal_alerts.py    Telegram alert text for a new BUY/SELL signal with Gemini's verdict and whether any account trades it;
