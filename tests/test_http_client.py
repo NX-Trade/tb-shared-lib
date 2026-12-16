@@ -32,6 +32,7 @@ from tb_utils.http.errors import (
     UpstreamUnavailable,
     classify_status,
 )
+from tb_utils.http.gemini import GEMINI_BREAKER, gemini_breaker_open
 from tb_utils.http.limiter import RedisRateLimiter
 from tb_utils.http.providers import (
     ApiProviderEnum,
@@ -292,6 +293,27 @@ def test_breaker_fails_open_when_redis_is_down():
     broken.hgetall.side_effect = ConnectionError("redis down")
     breaker = RedisCircuitBreaker(broken, "UPSTOX", "order")
     assert breaker.allows_request() is True
+
+
+def test_gemini_breaker_open_reads_the_key_the_client_trips():
+    """The trade engine asks this before waiting for a verdict: it must read the same breaker Gemini calls trip."""
+    redis = FakeRedis()
+    assert gemini_breaker_open(redis) is False
+    breaker = RedisCircuitBreaker(redis, "GEMINI", "other", GEMINI_BREAKER)
+    for _ in range(GEMINI_BREAKER.max_failures):
+        breaker.record_failure()
+    assert gemini_breaker_open(redis) is True
+    with patch("tb_utils.http.breaker.time.time", return_value=time.time() + 601):
+        assert gemini_breaker_open(redis) is False
+        assert redis.hgetall("http:breaker:GEMINI:other")["state"] == str(
+            int(BreakerState.OPEN)
+        )  # read only
+
+
+def test_gemini_breaker_open_is_false_when_redis_fails():
+    broken = MagicMock()
+    broken.hgetall.side_effect = ConnectionError("redis down")
+    assert gemini_breaker_open(broken) is False
 
 
 # ── Rate limiter ───────────────────────────────────────────────────────────
