@@ -249,7 +249,7 @@ def test_the_gemini_gate_is_on_by_default_and_an_old_saved_row_still_loads():
         "entry_end": "14:30",
     }
     s = ps.StcSpreadSettings(**old_row)
-    assert s.require_gemini_approval is True and s.gemini_wait_minutes == 15
+    assert s.require_gemini_approval is True and s.gemini_wait_minutes == 3
 
 
 @pytest.mark.parametrize("minutes", [1, 61])
