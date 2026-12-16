@@ -162,6 +162,41 @@ CATALOG: tuple[StrategyInfo, ...] = (
         "LIVE from 10 Dec 2026 (owner): the main intraday stock strategy.",
     ),
     StrategyInfo(
+        name="event_breakout_home",
+        label="Event breakout, own index (shadow)",
+        status=SHADOW,
+        horizon="INTRADAY",
+        producer="tb-research-agent alpha/event_trigger.py",
+        schedule="Every 5 min 09:49-14:29 IST",
+        rule="The live event breakout with the stock's own home basket (its sector's F&O stocks, else its broad "
+        "index) up instead of NIFTY: a stock can rise on a NIFTY down day (owner, 16 Dec 2026).",
+        evidence="Signals only from 16 Dec 2026; to be backtested before any account may trade it.",
+    ),
+    StrategyInfo(
+        name="event_breakdown",
+        label="Event breakdown (intraday short, shadow)",
+        status=SHADOW,
+        horizon="INTRADAY",
+        producer="tb-research-agent alpha/event_trigger.py",
+        schedule="Every 5 min 09:49-14:29 IST",
+        rule="SELL when a stock first breaks min(30-min opening low, prior-day low) on >= 3x time-of-day volume, "
+        "among the 10 weakest against its sector, with its home basket down. Stop 1 daily ATR, target 2R.",
+        evidence="The NIFTY-filtered mirror lost out of sample (-0.25% a trade, t -2.7, 10 Dec 2026). Signals only "
+        "from 16 Dec 2026 (owner: shorts should at least be measured).",
+    ),
+    StrategyInfo(
+        name="valuation_reversal_short",
+        label="Valuation reversal short (shadow)",
+        status=SHADOW,
+        horizon="SWING",
+        producer="tb-research-agent alpha/valuation_reversal.py",
+        schedule="20:45 IST",
+        rule="SELL an expensive stock (value score bottom 30%, or P/E >= 1.25x its own 5-year) that made a high within "
+        "5% of its 52-week high in the last 60 sessions and first closes below its 50-day average on a down day with "
+        "normal volume. Stop 2 daily ATR, target 2R.",
+        evidence="Signals only from 16 Dec 2026 (owner's idea: DIVISLAB, LAURUSLABS, RADICO); not yet backtested.",
+    ),
+    StrategyInfo(
         name="holding_exit",
         label="Holding exit at a profit target",
         status=LIVE,
