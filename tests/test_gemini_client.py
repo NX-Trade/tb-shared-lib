@@ -459,3 +459,12 @@ class TestDefaultPrices:
         # about 2,000 tokens in and 600 out (thinking included), at the introductory rate
         usd = (2000 * 0.75 + 600 * 3.75) / 1e6
         assert usd * 100.94 == pytest.approx(0.375, abs=0.01)
+
+
+def test_gemini_breaker_stays_open_ten_minutes():
+    """Gemini's 503 spells last minutes; a 60 s breaker only retried into the same outage."""
+    from tb_utils.http.gemini import GEMINI_BREAKER
+
+    real = GeminiClient(FakeRedis(), CONFIG)
+    assert real._external._breaker_config is GEMINI_BREAKER  # pylint: disable=protected-access
+    assert GEMINI_BREAKER.reset_timeout_seconds == 600

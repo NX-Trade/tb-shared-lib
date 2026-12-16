@@ -33,6 +33,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from tb_utils.http.breaker import BreakerConfig
 from tb_utils.http.client import ExternalClient
 from tb_utils.http.errors import (
     CircuitOpen,
@@ -164,6 +165,11 @@ def _today_ist() -> str:
     return dt.datetime.now(IST).strftime("%Y-%m-%d")
 
 
+# Gemini's 503s ("model is experiencing high demand") come in spells of many minutes: a 60 s
+# breaker only let each job retry into the same outage. Stay open 10 minutes after 5 failures.
+GEMINI_BREAKER = BreakerConfig(max_failures=5, reset_timeout_seconds=600.0)
+
+
 class GeminiClient:
     """Structured-JSON generation with key rotation, model fallback and a daily budget."""
 
@@ -185,6 +191,7 @@ class GeminiClient:
             provider=ApiProviderEnum.GEMINI,
             redis_client=redis_client,
             session_factory=session_factory,
+            breaker_config=GEMINI_BREAKER,
             max_attempts=1,
         )
 
