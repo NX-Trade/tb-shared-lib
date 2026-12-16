@@ -90,9 +90,26 @@ class ClientAccount(Base):
     is_derivative_trade_enabled = Column(
         Boolean, nullable=False, server_default="false", default=False
     )
+    # Within equity (owner, 16 Dec 2026): intraday (MIS) and positional (delivery) entries each have their own
+    # switch, both on by default; is_equity_trade_enabled stays the master switch for the segment.
+    is_equity_intraday_enabled = Column(
+        Boolean, nullable=False, server_default="true", default=True
+    )
+    is_equity_positional_enabled = Column(
+        Boolean, nullable=False, server_default="true", default=True
+    )
+    # Commodity futures (MCX); stored, nothing executes commodities yet.
     is_commodity_trade_enabled = Column(
         Boolean, nullable=False, server_default="false", default=False
     )
+    # Commodity options; stored, nothing executes commodities yet.
+    is_commodity_option_trade_enabled = Column(
+        Boolean, nullable=False, server_default="false", default=False
+    )
+    # Owner, 16 Dec 2026: when true (the default) a new equity entry on this account is placed only after the Gemini
+    # gatekeeper answers APPROVE for its signal; REJECT, WAIT_PULLBACK or no answer in time means no trade. False:
+    # the account trades without waiting for Gemini. Option spreads always require APPROVE (their own gate).
+    require_gemini_approval = Column(Boolean, nullable=False, server_default="true", default=True)
     # How many option baskets this account may hold open at once (new entries only; exits are never
     # blocked). 1 matches what the platform did before the column existed.
     max_open_option_baskets = Column(Integer, nullable=False, server_default="1", default=1)

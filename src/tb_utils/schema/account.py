@@ -102,11 +102,25 @@ class ClientAccountBase(BaseModel):
     is_derivative_trade_enabled: bool = Field(
         False, description="Allow new derivative (option spread) entries on this account"
     )
+    is_equity_intraday_enabled: bool = Field(
+        True, description="Within equity: allow intraday (MIS) entries"
+    )
+    is_equity_positional_enabled: bool = Field(
+        True, description="Within equity: allow positional (delivery) entries"
+    )
     is_commodity_trade_enabled: bool = Field(
-        False, description="Allow new commodity entries (stored; no commodity execution yet)"
+        False,
+        description="Allow new commodity futures entries (stored; no commodity execution yet)",
+    )
+    is_commodity_option_trade_enabled: bool = Field(
+        False, description="Allow new commodity option entries (stored; no commodity execution yet)"
     )
     max_open_option_baskets: int = Field(
         1, ge=1, le=20, description="Most option baskets this account may hold open at once"
+    )
+    require_gemini_approval: bool = Field(
+        True,
+        description="Place a new equity entry only after Gemini approves its signal (off: trade without waiting)",
     )
 
 
@@ -144,8 +158,12 @@ class ClientAccountUpdate(BaseModel):
     orders_disabled: Optional[bool] = None
     is_equity_trade_enabled: Optional[bool] = None
     is_derivative_trade_enabled: Optional[bool] = None
+    is_equity_intraday_enabled: Optional[bool] = None
+    is_equity_positional_enabled: Optional[bool] = None
     is_commodity_trade_enabled: Optional[bool] = None
+    is_commodity_option_trade_enabled: Optional[bool] = None
     max_open_option_baskets: Optional[int] = Field(None, ge=1, le=20)
+    require_gemini_approval: Optional[bool] = None
 
     @model_validator(mode="before")
     @classmethod
