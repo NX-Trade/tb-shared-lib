@@ -47,6 +47,13 @@ SEGMENT_FLAGS = (
     "is_equity_trade_enabled",
     "is_derivative_trade_enabled",
     "is_commodity_trade_enabled",
+    "is_commodity_option_trade_enabled",
+)
+# On by default (16 Dec 2026): the equity sub-switches (the segment master stays off) and Gemini approval.
+DEFAULT_ON_FLAGS = (
+    "is_equity_intraday_enabled",
+    "is_equity_positional_enabled",
+    "require_gemini_approval",
 )
 
 
@@ -107,3 +114,13 @@ def test_the_basket_limit_defaults_to_one_and_is_bounded():
                 max_open_option_baskets=bad,
             )
     assert ClientAccountUpdate(client_name="Y").max_open_option_baskets is None
+
+
+def test_equity_sub_switches_and_gemini_approval_default_on():
+    columns = ClientAccount.__table__.c
+    schema = ClientAccountCreate(client_code="X", client_name="X", broker_type="ANGELONE")
+    for flag in DEFAULT_ON_FLAGS:
+        assert not columns[flag].nullable, flag
+        assert str(columns[flag].server_default.arg) == "true", flag
+        assert getattr(schema, flag) is True, flag
+        assert getattr(ClientAccountUpdate(client_name="Y"), flag) is None, flag
