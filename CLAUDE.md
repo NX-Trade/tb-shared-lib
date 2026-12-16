@@ -58,6 +58,8 @@ src/tb_utils/
 │                       Inputs in shares; `futures_oi.volume` is contracts, multiply by the lot. Bump `VIEW_VERSION` when a
 │                       rule, threshold or wording changes. Stored by tb-collector (nightly all stocks, 15 min F&O) in
 │                       `stock_view` (model `StockView`) and Redis (`get_stock_view_key`); `view_signature` = "changed?"
+│                       v2 (16 Dec 2026): high delivery reads as real buyers/sellers only on a clear move (half the typical
+│                       daily move) and normal volume; the two largest block deals of 30 days are context lines
 ├── chart_patterns/     Chart structure from daily bars (pure): support/resistance zones (swing points within half an ATR),
 │                       the best trendline still holding near price, Fibonacci of the last major swing, the range (stock view's
 │                       rule) and its tests, double top/bottom, head and shoulders, triangles, each with the points to draw it.

@@ -11,7 +11,14 @@ from dataclasses import dataclass, field
 from statistics import mean, median
 from typing import Any, Optional
 
-from tb_utils.stock_view.inputs import Bar, Filing, FuturesDay, LiveState, OptionSnapshot
+from tb_utils.stock_view.inputs import (
+    Bar,
+    BlockDeal,
+    Filing,
+    FuturesDay,
+    LiveState,
+    OptionSnapshot,
+)
 from tb_utils.utils.fno_buildup import OIBuildupEnum, classify_oi_buildup
 
 ATR_DAYS = 14
@@ -27,6 +34,13 @@ RS_LONG_DAYS, RS_SHORT_DAYS = 20, 5
 RS_LONG_PCT, RS_SHORT_PCT = 2.0, 1.5
 DELIVERY_AVG_DAYS = 20
 DELIVERY_HIGH_RATIO, DELIVERY_LOW_RATIO = 1.2, 0.7
+# High delivery reads as real buyers/sellers only on a clear move (at least this share of the stock's typical absolute
+# daily move over the same 20 sessions) on volume that is not light (at least this share of its 20-session median).
+DELIVERY_MOVE_SHARE, DELIVERY_LIGHT_VOLUME = 0.5, 0.7
+BLOCK_DEAL_DAYS, BLOCK_DEALS_SHOWN = (
+    30,
+    2,
+)  # block deals of the last 30 days, the two largest (context only)
 OI_BUILT_PCT = 10.0
 COIL_RATIO = 0.75
 VOLUME_AVG_DAYS = 20
@@ -341,17 +355,64 @@ def delivery(bars: list[Bar], delivery_pct: dict[dt.date, float]) -> Optional[St
         return None
     last = delivery_pct[last_day]
     ratio = last / average
-    closes = {b.day: b.close for b in bars}
     idx = [b.day for b in bars].index(last_day)
-    up = idx > 0 and closes[last_day] > bars[idx - 1].close
-    params = {"day": last_day, "pct": last, "average_pct": average}
+    if idx == 0:
+        return None
+    change_pct = (bars[idx].close / bars[idx - 1].close - 1) * 100
+    params = {"day": last_day, "pct": last, "average_pct": average, "change_pct": change_pct}
     if ratio >= DELIVERY_HIGH_RATIO:
+        window = bars[max(0, idx - DELIVERY_AVG_DAYS) : idx + 1]
+        moves = [
+            abs(b.close / a.close - 1) * 100
+            for a, b in zip(window[:-1], window[1:], strict=True)
+            if a.close
+        ]
+        typical = mean(moves[:-1]) if len(moves) > 1 else 0.0
+        volumes = [b.volume for b in window[:-1] if b.volume]
+        usual_volume = median(volumes) if volumes else 0.0
+        if usual_volume and bars[idx].volume < DELIVERY_LIGHT_VOLUME * usual_volume:
+            params["volume_ratio"] = bars[idx].volume / usual_volume
+            return Statement("DELIVERY_HIGH_LIGHT_VOLUME", 0, params)
+        if typical and abs(change_pct) < DELIVERY_MOVE_SHARE * typical:
+            params["typical_move_pct"] = typical
+            return Statement("DELIVERY_HIGH_NO_MOVE", 0, params)
+        up = change_pct > 0
         return Statement(
             "DELIVERY_HIGH_UP" if up else "DELIVERY_HIGH_DOWN", +1 if up else -1, params
         )
     if ratio <= DELIVERY_LOW_RATIO:
         return Statement("DELIVERY_LOW", 0, params)
     return None
+
+
+def block_deals(
+    deals: list[BlockDeal], shares_outstanding: Optional[float], today: dt.date
+) -> list[Statement]:
+    """The largest block deals of the last 30 days, one line per client, side and day. Context: no bias."""
+    since = today - dt.timedelta(days=BLOCK_DEAL_DAYS)
+    grouped: dict[tuple[str, str, dt.date], list[BlockDeal]] = {}
+    for d in deals:
+        if since <= d.day <= today and d.quantity > 0 and d.price > 0 and d.side in ("BUY", "SELL"):
+            grouped.setdefault((d.client, d.side, d.day), []).append(d)
+    lines = []
+    for (client, side, day), group in grouped.items():
+        quantity = sum(d.quantity for d in group)
+        value = sum(d.quantity * d.price for d in group)
+        params: dict[str, Any] = {
+            "client": client.strip().title(),
+            "quantity": quantity,
+            "avg_price": value / quantity,
+            "value_cr": value / 1e7,
+            "day": day,
+        }
+        key = "BLOCK_SOLD" if side == "SELL" else "BLOCK_BOUGHT"
+        if shares_outstanding:
+            params["stake_pct"] = quantity / shares_outstanding * 100
+        else:
+            key += "_NO_STAKE"
+        lines.append((value, day, Statement(key, 0, params)))
+    lines.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [stmt for _, _, stmt in lines[:BLOCK_DEALS_SHOWN]]
 
 
 def order_book(live: Optional[LiveState]) -> Optional[Statement]:
