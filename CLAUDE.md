@@ -40,6 +40,8 @@ src/tb_utils/
 │   ├── gex.py          Gamma exposure by strike, GEX profile and flip level (estimate: calls +, puts -; gamma recomputed from IV) — pure;
 │   │                   `gex_walls(rows, spot, as_of)` takes stored rows or the cached chain dicts (never pass dicts to compute_gex)
 │   ├── probability.py  Exact POP and expected value at expiry (lognormal; market and view-tilted) — pure
+│   ├── vol_view.py     Are an expiry's options cheap or rich? ATM IV vs a HAR-RV forecast from 5-minute bars on IV's own
+│   │                   calendar clock; CHEAP < 0.97 < FAIR < 1.08 < RICH (NIFTY weekly study, 4-8 days out; else `tested: false`) — pure
 │   └── templates.py    Named structures as strike-step offsets (`resolve_template`) — shared by the builder picker and the generator;
 │                       1:2:1 butterflies go through `resolve_butterfly_by_premium` (sold strike 40-50% of the first buy's premium, wing <= 30%)
 ├── http/               ExternalClient (limit, break, retry, redact, store every request/response) + gemini.py: GeminiClient
