@@ -445,8 +445,8 @@ def build_vix_spread(
 ) -> SpreadResult:
     """Build an OTM-only spread routed by India VIX (indices) or ATM straddle % (stocks).
 
-    - Index (NIFTY): India VIX >= 16 (or unavailable) -> 2-leg vertical (R:R >= 1:2);
-      VIX < 16 -> 1:2:1 ratio (R:R >= 1:3).
+    - Index (NIFTY): India VIX >= 14 (or unavailable) -> 2-leg vertical (R:R >= 1:2);
+      VIX < 14 -> 1:2:1 ratio (R:R >= 1:3). (Was 16 until 18 Dec 2026.)
     - Stock: (ATM Straddle / Stock price) > 7% -> 2-leg vertical (R:R >= 1:2);
       <= 7% -> 1:2:1 ratio (R:R >= 1:3).
     """

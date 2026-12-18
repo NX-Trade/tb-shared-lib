@@ -150,8 +150,8 @@ def _vertical(
     )
 
 
-# The only structures the system may open on its own: 2-leg debit verticals (VIX >= 16)
-# and 3-leg 1:2:1 ratio butterflies (VIX < 16).
+# The only structures the system may open on its own: 2-leg debit verticals (VIX >= 14)
+# and 3-leg 1:2:1 ratio butterflies (VIX < 14).
 AUTOMATIC_STRUCTURES = (
     "bull_call_spread",
     "bear_put_spread",
@@ -195,7 +195,7 @@ def choose_vix_spread(
 ) -> StructureSpec:
     """Select 2-leg debit vertical or 3-leg 1:2:1 ratio spread.
 
-    - Index (e.g. NIFTY): India VIX >= 16 -> 2-leg vertical; VIX < 16 -> 1:2:1 ratio spread.
+    - Index (e.g. NIFTY): India VIX >= 14 -> 2-leg vertical; VIX < 14 -> 1:2:1 ratio spread.
     - Stock: (ATM Straddle / Stock price) > 7% -> 2-leg vertical; <= 7% -> 1:2:1 ratio spread.
     """
     del regime

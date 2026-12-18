@@ -1,4 +1,4 @@
-# pylint: disable=redefined-outer-name  # pytest fixtures are injected by name
+# pylint: disable=redefined-outer-name,reimported,import-outside-toplevel,unnecessary-lambda-assignment  # fixtures by name; local imports per test
 """Tests for tb_utils.options.execution_rules — the rules that decide how a strategy is run."""
 
 import datetime as dt
@@ -376,7 +376,7 @@ def test_vertical_targets_half_its_max_profit_and_stops_at_half_its_debit():
     assert target == 0.5 * (200 - 70) * 75
 
 
-def test_a_butterfly_targets_half_its_realistic_peak_not_its_expiry_maximum():
+def test_a_butterfly_targets_half_its_expiry_maximum():
     import datetime as dt
 
     from tb_utils.options.execution_rules import builder_exit_levels
@@ -390,7 +390,8 @@ def test_a_butterfly_targets_half_its_realistic_peak_not_its_expiry_maximum():
     ivs = {("CE", 25800.0, exp): 14.0, ("CE", 26000.0, exp): 13.0, ("CE", 26200.0, exp): 12.5}
     target, stop = builder_exit_levels(legs, 75, ivs, 26000.0, dt.date(2026, 12, 29))
     expiry_max = (200 - 35) * 75  # debit 35
-    assert stop == 0.5 * 35 * 75 and 0 < target < 0.5 * expiry_max
+    # owner, 18 Dec 2026: half the expiry maximum (was half the T+n peak)
+    assert stop == 0.5 * 35 * 75 and target == 0.5 * expiry_max
 
 
 def test_unbounded_profit_falls_back_to_the_multiple():
