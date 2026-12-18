@@ -46,7 +46,10 @@ src/tb_utils/
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
 ├── costs.py            Trading charges per broker and segment (equity intraday, delivery, options) from the owner's
 │                       contract notes, 18 Dec 2026: brokerage, STT, stamp, exchange, SEBI, GST; unseen charges marked
-│                       unconfirmed (DP charges 0 until a note shows one). Used by tb-trade-engine's fee estimate — pure
+│                       unconfirmed (DP charges 0 until a note shows one). Upstox = Upstox Plus table (₹30 cap; options ₹30
+│                       an order); options brokerage is per order whatever the lots. `option_round_trip` prices a
+│                       basket's open + close. Used by the engine's fee estimate, the builder and the suggestions'
+│                       cost check (bid-ask + charges ≤ 15% of max profit) — pure
 ├── announcements.py    Gemini reading of NSE filing PDFs: categories worth reading, answer schema, prompt, `ground` (drops
 │                       any number not in the PDF text) — used by tb-research-agent, stored in `announcement_insight`
 ├── fundamentals.py     Screener universe: the 55 export columns parsed, derived ratios (P/E vs own 5-year, margin

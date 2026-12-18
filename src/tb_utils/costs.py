@@ -18,9 +18,11 @@ Brokerage seen on the notes:
 
 - **Angel One:** ₹20 an order, equity delivery and options (28 Oct 2026: 16 option orders ₹320,
   a delivery buy ₹20). Intraday equity is assumed the same (no note yet).
-- **Upstox:** intraday ₹15.17 for 4 orders on ₹45,554 (11 Dec 2026), i.e. 0.0333% of order value;
-  delivery ₹10 an order (14 Dec 2026). Both before the owner's move to Upstox Plus ("₹20 to ₹30"),
-  so to be re-checked with the next notes. Options: no note; assumed ₹20 an order.
+- **Upstox Plus** (the owner's plan since Dec 2026; rate table the owner shared, 18 Dec 2026): per
+  order the lower of ₹30 and 0.1% of value intraday, ₹30 and 2.5% delivery, ₹30 flat options. Not
+  on a note yet. The notes before the move charged less (intraday ₹15.17 for 4 orders on ₹45,554,
+  0.0333%; delivery ₹10 an order): ``UPSTOX_BASIC_NOTES`` keeps them for checking old trades.
+- Options brokerage is per order whatever the number of lots in it (owner, 18 Dec 2026).
 - Anything else (paper, ICICI, unknown): ₹20 an order, assumed.
 
 Not modelled until a note shows it: DP charges on a delivery sell (``DP_PER_SELL`` is empty), auto
@@ -95,17 +97,22 @@ BROKERAGE: dict[str, dict[str, Brokerage]] = {
         ),
     },
     "UPSTOX": {
-        EQUITY_INTRADAY: Brokerage(
-            pct=15.17 / 45554.5,
-            confirmed=True,
-            source="contract note 11 Dec 2026 (4 orders, ₹45,554), before Upstox Plus",
-        ),
-        EQUITY_DELIVERY: Brokerage(
-            per_order=10.0, confirmed=True, source="contract note 14 Dec 2026, before Upstox Plus"
-        ),
-        OPTIONS: ASSUMED_FLAT_20,
+        EQUITY_INTRADAY: Brokerage(pct=0.001, cap=30.0, source="Upstox Plus table, 18 Dec 2026"),
+        EQUITY_DELIVERY: Brokerage(pct=0.025, cap=30.0, source="Upstox Plus table, 18 Dec 2026"),
+        OPTIONS: Brokerage(per_order=30.0, source="Upstox Plus table, 18 Dec 2026"),
     },
 }
+
+# What Upstox charged before Upstox Plus, as the contract notes show it.
+UPSTOX_BASIC_NOTES: dict[str, Brokerage] = {
+    EQUITY_INTRADAY: Brokerage(
+        pct=15.17 / 45554.5, confirmed=True, source="contract note 11 Dec 2026 (4 orders)"
+    ),
+    EQUITY_DELIVERY: Brokerage(per_order=10.0, confirmed=True, source="contract note 14 Dec 2026"),
+}
+
+# Brokers whose option charges the builder and the suggestions show.
+OPTION_BROKERS = ("ANGELONE", "UPSTOX")
 
 # ₹ per delivery sell (per stock per day); none seen on a note yet.
 DP_PER_SELL: dict[str, float] = {}
@@ -138,6 +145,19 @@ class Charges:
     def pct_of(self, value: float) -> float:
         return round(self.total / value * 100.0, 4) if value > 0 else 0.0
 
+    def as_dict(self) -> dict:
+        return {
+            "total": self.total,
+            "brokerage": self.brokerage,
+            "stt": self.stt,
+            "stamp_duty": self.stamp_duty,
+            "exchange": self.exchange,
+            "sebi": self.sebi,
+            "gst": self.gst,
+            "dp": self.dp,
+            "brokerage_confirmed": self.brokerage_confirmed,
+        }
+
 
 def brokerage_for(broker: Optional[str], segment: str) -> Brokerage:
     if segment not in SEGMENTS:
@@ -150,29 +170,31 @@ def charges(
     segment: str,
     buy_orders: list[float],
     sell_orders: list[float],
+    brokerage: Optional[Brokerage] = None,
 ) -> Charges:
     """Charges for a set of orders on one day; each list holds every order's traded value.
 
     For options the value is the premium. A round trip in one stock is
     ``charges(broker, segment, [buy_value], [sell_value])``; a 4-leg option structure opened is
     ``charges(broker, OPTIONS, [two bought legs' premium], [two sold legs' premium])``.
+    ``brokerage`` replaces the broker's rate (e.g. ``UPSTOX_BASIC_NOTES``).
     """
     rates = STATUTORY[segment]
-    fee = brokerage_for(broker, segment)
+    fee = brokerage or brokerage_for(broker, segment)
     buy, sell = sum(buy_orders), sum(sell_orders)
-    brokerage = sum(fee.for_order(v) for v in [*buy_orders, *sell_orders])
+    paid = sum(fee.for_order(v) for v in [*buy_orders, *sell_orders])
     stt = buy * rates.stt_buy_pct + sell * rates.stt_sell_pct
     stamp = buy * rates.stamp_buy_pct
     exchange = (buy + sell) * rates.exchange_pct
     sebi = (buy + sell) * SEBI_FEE_PCT
-    gst = (brokerage + exchange + sebi) * GST_PCT
+    gst = (paid + exchange + sebi) * GST_PCT
     dp = (
         DP_PER_SELL.get((broker or "").upper(), 0.0) * len(sell_orders)
         if segment == EQUITY_DELIVERY
         else 0.0
     )
     return Charges(
-        brokerage=round(brokerage, 2),
+        brokerage=round(paid, 2),
         stt=round(stt, 2),
         stamp_duty=round(stamp, 2),
         exchange=round(exchange, 2),
@@ -189,3 +211,21 @@ def equity_round_trip(
     """One buy and one sell of ``quantity`` at ``price`` (the exit priced at the entry)."""
     value = max(quantity, 0) * price
     return charges(broker, EQUITY_INTRADAY if intraday else EQUITY_DELIVERY, [value], [value])
+
+
+def option_round_trip(broker: Optional[str], legs: list[tuple[str, float]]) -> Charges:
+    """Charges to open and later close an option structure on one broker.
+
+    ``legs`` holds each leg's ``(action, premium value)``: premium per share x lots x lot size.
+    Every
+    leg is one order to open and one to close (brokerage is per order, whatever the lots), the close
+    priced at the entry premium. A leg left to expire costs one order less; exercise STT on an
+    in-the-money leg is not counted. Futures legs are not modelled: leave them out.
+    """
+    values = [max(value, 0.0) for _action, value in legs]
+    return charges(broker, OPTIONS, values, values)
+
+
+def option_round_trip_by_broker(legs: list[tuple[str, float]]) -> dict[str, dict]:
+    """``option_round_trip`` for every broker in ``OPTION_BROKERS``, as dicts."""
+    return {broker: option_round_trip(broker, legs).as_dict() for broker in OPTION_BROKERS}

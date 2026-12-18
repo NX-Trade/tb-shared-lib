@@ -39,6 +39,7 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 # internal
+from tb_utils.costs import option_round_trip
 from tb_utils.greeks import DEFAULT_RISK_FREE_RATE
 from tb_utils.options.margin import INDEX, STOCK, Sigma, estimate_margin, sigma_from_iv
 from tb_utils.options.payoff import (
@@ -144,7 +145,10 @@ class IdeaConfig:
     min_conviction: float = 0.4
     widths: tuple[int, ...] = (1, 2)  # in listed-strike steps
     min_open_interest: int = 300
-    max_slippage_pct: float = 0.15  # round-trip exit cost over max profit
+    # bid-ask to exit plus the broker's round-trip charges, over max profit
+    max_slippage_pct: float = 0.15
+    # whose charges the cost check uses: Upstox Plus (₹30 an order) is the dearer of the two brokers
+    charges_broker: str = "UPSTOX"
     max_move_sigmas: float = 1.5  # max profit may not sit further than this from spot
     min_reward_risk: float = (
         0.0  # drop strategies whose max profit is under this many times max loss
@@ -210,6 +214,7 @@ class Idea:
     reward_risk: float = 0.0  # max profit over max loss; read with POP, never alone
     bias: str = ""  # BULLISH | BEARISH: which way the structure leans
     width: int = 1  # spread width in listed-strike steps
+    charges: float = 0.0  # ₹ to open and close at ``IdeaConfig.charges_broker`` (tb_utils.costs)
 
 
 @dataclass(frozen=True)
@@ -597,9 +602,11 @@ def _judge(  # pylint: disable=too-many-locals
         return None, "reward-to-risk is below the minimum"
 
     slippage = sum(l.lots * chain.lot_size * (l.ask - l.bid) for l in legs)  # noqa: E741
-    slippage_pct = slippage / max_profit
+    values = [(leg.action, leg.premium * leg.lots * chain.lot_size) for leg in legs]
+    fees = option_round_trip(config.charges_broker, values).total
+    slippage_pct = (slippage + fees) / max_profit
     if slippage_pct > config.max_slippage_pct:
-        return None, f"slippage is {slippage_pct:.0%} of max profit"
+        return None, f"costs are {slippage_pct:.0%} of max profit (bid-ask and charges)"
     peak = extremes.max_profit.at_spot
     if peak is not None and abs(peak - chain.spot) > config.max_move_sigmas * ctx.sigma_move:
         return None, f"max profit needs a move beyond {config.max_move_sigmas:g}σ"
@@ -657,6 +664,7 @@ def _judge(  # pylint: disable=too-many-locals
             sigma_pct=round(ctx.atm_iv, 2), sigma_source="ATM_IV", score=round(score, 4),
             rationale=_rationale(template, bias, view, numbers), curve=curve,
             reward_risk=round(max_profit / max_loss, 2), bias=bias, width=width,
+            charges=round(fees, 2),
         ),
         None,
     )  # fmt: skip
