@@ -113,4 +113,7 @@ def update_order(db: Session, order: TradingOrder, result: OrderResult) -> None:
     order.broker_order_id = result.broker_order_id or order.broker_order_id
     if result.status == OrderStatus.FILLED:
         order.filled_at = dt.datetime.now(dt.UTC)
+    if result.status in (OrderStatus.REJECTED, OrderStatus.CANCELLED) and result.message:
+        # Keep the broker's reason on the row: the orders page shows error_message.
+        order.error_message = result.message[:500]
     db.commit()
