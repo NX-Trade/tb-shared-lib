@@ -44,6 +44,9 @@ src/tb_utils/
 ├── http/               ExternalClient (limit, break, retry, redact, store every request/response) + gemini.py: GeminiClient
 │                       (structured JSON, two API keys with 429 failover, model fallback, daily call/rupee budget)
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
+├── costs.py            Trading charges per broker and segment (equity intraday, delivery, options) from the owner's
+│                       contract notes, 18 Dec 2026: brokerage, STT, stamp, exchange, SEBI, GST; unseen charges marked
+│                       unconfirmed (DP charges 0 until a note shows one). Used by tb-trade-engine's fee estimate — pure
 ├── announcements.py    Gemini reading of NSE filing PDFs: categories worth reading, answer schema, prompt, `ground` (drops
 │                       any number not in the PDF text) — used by tb-research-agent, stored in `announcement_insight`
 ├── fundamentals.py     Screener universe: the 55 export columns parsed, derived ratios (P/E vs own 5-year, margin
