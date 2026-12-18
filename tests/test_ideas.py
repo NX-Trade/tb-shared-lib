@@ -88,7 +88,11 @@ class TestRequestedExpiry:
         assert suggest_strategies(self._two_expiries(), NOW).expiry == EXPIRY
 
     def test_builds_on_the_requested_expiry_even_inside_the_default_cutoff(self):
-        found = suggest_strategies(self._two_expiries(), NOW, expiry=self.NEAR)
+        # 5-day premiums are small: charges alone would fail the cost check.
+        # This test is about the expiry.
+        found = suggest_strategies(
+            self._two_expiries(), NOW, expiry=self.NEAR, config=IdeaConfig(max_slippage_pct=1.0)
+        )
         assert found.expiry == self.NEAR
         assert found.ideas
         assert {i.expiry for i in found.ideas} == {self.NEAR}
@@ -466,3 +470,20 @@ class TestVerticalsFollowTheSpec:
     def test_a_requested_expiry_is_the_one_the_vertical_is_built_on(self):
         found = suggest_strategies(_liquid_chain(), NOW, expiry=EXPIRY)
         assert all(i.expiry == EXPIRY for i in found.ideas)
+
+
+class TestCharges:
+    """Broker charges (tb_utils.costs) are part of each strategy and of its cost check."""
+
+    def test_each_strategy_carries_its_round_trip_charges(self):
+        found = suggest_strategies(_chain(), NOW)
+        assert found.ideas
+        for idea in found.ideas:
+            # Upstox Plus: ₹30 an order, two orders a leg, plus GST at least
+            assert idea.charges >= 60 * len(idea.legs) * 1.18
+
+    def test_charges_count_in_the_cost_check(self):
+        tight = IdeaConfig(max_slippage_pct=0.0001)
+        found = suggest_strategies(_chain(), NOW, config=tight)
+        assert not found.ideas
+        assert any("bid-ask and charges" in r.reason for r in found.rejections)
