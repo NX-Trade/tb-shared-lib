@@ -156,7 +156,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
         horizon="INTRADAY",
         producer="tb-research-agent alpha/event_trigger.py",
         schedule="Every 5 min 09:49-14:29 IST",
-        rule="BUY when a stock first breaks max(30-min opening high, prior-day high) on >= 3x time-of-day volume, "
+        rule="BUY when a stock first breaks max(30-min opening high, prior-day high) on >= 2x time-of-day volume, "
         "top 10 against its sector, NIFTY up. Stop 1 daily ATR, target 2R, square-off 15:00.",
         evidence="1,449 trades 2022-2026: +0.09% a trade before Jul 2024, +0.13% after (PF 1.21, t 1.75). "
         "LIVE from 10 Dec 2026 (owner): the main intraday stock strategy.",
@@ -179,7 +179,7 @@ CATALOG: tuple[StrategyInfo, ...] = (
         horizon="INTRADAY",
         producer="tb-research-agent alpha/event_trigger.py",
         schedule="Every 5 min 09:49-14:29 IST",
-        rule="SELL when a stock first breaks min(30-min opening low, prior-day low) on >= 3x time-of-day volume, "
+        rule="SELL when a stock first breaks min(30-min opening low, prior-day low) on >= 2x time-of-day volume, "
         "among the 10 weakest against its sector, with its home basket down. Stop 1 daily ATR, target 2R.",
         evidence="The NIFTY-filtered mirror lost out of sample (-0.25% a trade, t -2.7, 10 Dec 2026). Signals only "
         "from 16 Dec 2026 (owner: shorts should at least be measured).",
