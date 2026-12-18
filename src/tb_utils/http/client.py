@@ -382,7 +382,9 @@ class ExternalClient:
             endpoint=url,
             status_code=response.status_code,
             correlation_id=correlation_id,
-            body=(record.response_text or "")[:200],
+            body=(record.response_text or "")[
+                :600
+            ],  # long enough for a broker's whole error message
         )
 
     # ── Helpers ────────────────────────────────────────────────────────────
