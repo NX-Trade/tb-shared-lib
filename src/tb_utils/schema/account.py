@@ -120,7 +120,18 @@ class ClientAccountBase(BaseModel):
     )
     require_gemini_approval: bool = Field(
         True,
-        description="Place a new equity entry only after Gemini approves its signal (off: trade without waiting)",
+        description=(
+            "Place a new equity entry only after Gemini approves its signal "
+            "(off: trade without waiting)"
+        ),
+    )
+    static_ips: Optional[str] = Field(
+        None,
+        max_length=200,
+        description=(
+            "IPs registered with the broker for orders, comma-separated; entries are held "
+            "while the server's outgoing IP is not one of them (empty: no check)"
+        ),
     )
 
 
@@ -164,6 +175,7 @@ class ClientAccountUpdate(BaseModel):
     is_commodity_option_trade_enabled: Optional[bool] = None
     max_open_option_baskets: Optional[int] = Field(None, ge=1, le=20)
     require_gemini_approval: Optional[bool] = None
+    static_ips: Optional[str] = Field(None, max_length=200)
 
     @model_validator(mode="before")
     @classmethod

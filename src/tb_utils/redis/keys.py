@@ -256,3 +256,18 @@ def get_fundamental_scores_cache_key() -> str:
 def get_stock_view_key(kind: str, symbol: str) -> str:
     """The latest stock view (tb_utils.stock_view) of one symbol; kind DAILY or INTRADAY."""
     return f"stock_view:{kind.lower()}:{symbol.upper()}"
+
+
+def get_egress_ip_key() -> str:
+    """The server's outgoing IP as last read (tb-trade-engine, cached a few minutes)."""
+    return "execution:egress_ip"
+
+
+def get_static_ip_alert_key(account_id: int, ip: str, day: str) -> str:
+    """Set once a day per account and IP when the IP-not-registered alert was sent."""
+    return f"execution:static_ip_alert:{account_id}:{ip}:{day}"
+
+
+def get_broker_caution_key(account_id: int, symbol: str, day: str) -> str:
+    """Set when the broker refused a stock as on its caution list: no new entry there that day."""
+    return f"execution:broker_caution:{account_id}:{symbol.upper()}:{day}"
