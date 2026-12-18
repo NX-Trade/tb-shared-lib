@@ -67,8 +67,12 @@ class StcSpreadSettings(BaseModel):  # pylint: disable=too-few-public-methods
     # The most an account's open spreads may put at risk together (their debits, which is each one's
     # maximum loss), as a share of the account's allocated capital. Every automatic spread is a bull
     # call spread, so they lose together when the market turns: this bounds that, whatever the
-    # count.
-    max_open_risk_pct: float = Field(0.30, gt=0, le=1)
+    # count. Owner, 18 Dec 2026: 10% (was 30%).
+    max_open_risk_pct: float = Field(0.10, gt=0, le=1)
+    # The most one automatic spread may lose, in rupees, for its lots (owner, 18 Dec 2026:
+    # ₹5,000 per spread or fly). A spread whose max loss is above it is skipped
+    # (MAX_LOSS_OVER_LIMIT).
+    max_loss_per_structure: float = Field(5000.0, gt=0, le=1_000_000)
     entry_start: str = "09:30"
     entry_end: str = "14:30"  # two legs must enter and the exit must finish
     signal_max_age_minutes: int = Field(10, ge=1, le=60)

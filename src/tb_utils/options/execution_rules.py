@@ -12,13 +12,15 @@ The rules, in the order they bite
   shorts (bought back) before longs (sold), so the unwind itself never leaves a naked short.
 * **Exit: cover the sold legs first, then close the bought legs**, as market orders about a second
   apart.
-* **Target and stop (builder strategies, 9 Dec 2026): take profit at half of what the structure can
-  realistically make, stop at half of what it can lose** (``builder_exit_levels``). The profit is
-  ``exit_basis``: the expiry maximum of a vertical, the halfway-date T+n peak of anything shaped
-  (a butterfly never reaches its expiry maximum before expiry). The stop waits ``STOP_MIN_HOLD_SECONDS``
-  after entry, since the first marks are mostly bid-ask noise. A structure with no finite profit
-  (a long call) keeps ``multiple`` times its max loss as the target. Both come from the prices actually
-  filled, not the prices planned. Spreads from signals have their own policy in tb-trade-engine.
+* **Target and stop (builder strategies; owner's rule 18 Dec 2026): take profit at half of the
+  max profit, stop at half of the max loss** (``builder_exit_levels``), both at expiry and from
+  the fills. From 9 to 18 Dec 2026 the target was half of ``exit_basis`` (the halfway T+n peak of
+  a shaped structure). The owner chose the expiry maximum knowing a butterfly rarely reaches it
+  before expiry (STRATEGIES.md §5A), so such a structure mostly leaves at its stop or the expiry
+  exit. The stop waits ``STOP_MIN_HOLD_SECONDS`` after entry, since the first marks are mostly
+  bid-ask noise. A structure with no finite profit (a long call) keeps ``multiple`` times its max
+  loss as the target. Both come from the prices actually filled, not the prices planned. Spreads
+  from signals have their own policy in tb-trade-engine.
 * **Expiry: square off on the last trading session before expiry**, from ``exit_time`` onward
   (and at once if that session has passed), so stock options are never left to physical settlement.
 
@@ -33,7 +35,6 @@ from dataclasses import dataclass
 from typing import Optional
 
 # internal
-from tb_utils.options.exit_rules import exit_basis
 from tb_utils.options.payoff import Leg, max_profit_loss, net_premium
 
 BUY = "BUY"
@@ -58,7 +59,9 @@ EXIT_PANIC = "PANIC"  # the panic button asked to close everything
 EXIT_ENTRY_INCOMPLETE = "ENTRY_INCOMPLETE"
 EXIT_STOP = "STOP"  # the loss reached STOP_LOSS_SHARE of the max loss
 
-TAKE_PROFIT_SHARE = 0.5  # of the exit_basis profit (owner's rule, 9 Dec 2026)
+TAKE_PROFIT_SHARE = (
+    0.5  # of the max profit at expiry (owner's rule, 18 Dec 2026; of exit_basis from 9 Dec)
+)
 STOP_LOSS_SHARE = 0.5  # of the max loss from fills
 STOP_MIN_HOLD_SECONDS = 300
 
@@ -245,23 +248,20 @@ def builder_exit_levels(  # pylint: disable=too-many-arguments
     as_of: dt.date,
     fallback_multiple: float = DEFAULT_PROFIT_TARGET_MULTIPLE,
 ) -> tuple[float, float]:
-    """``(target_profit, stop_loss)`` in rupees for a builder strategy, from its fills.
+    """``(target_profit, stop_loss)`` in rupees for a builder strategy, from its fills: half of the
+    max profit at expiry and half of the max loss (owner, 18 Dec 2026).
 
-    ``ivs`` maps ``(option_type, strike, expiry)`` to the leg's IV in percent (from the saved basket);
-    without it a shaped structure falls back to its expiry maximum, which ``exit_basis`` explains.
-    Raises ``ValueError`` like :func:`risk_from_fills` when nothing filled or the loss is uncapped.
+    A structure with no finite profit (a long call) targets ``fallback_multiple`` x its max loss.
+    ``ivs``, ``spot`` and ``as_of`` were for the T+n basis used until 18 Dec 2026; they are kept
+    so the callers need not change. Raises ``ValueError`` like :func:`risk_from_fills` when
+    nothing filled or the loss is uncapped.
     """
+    del ivs, spot, as_of  # the target is on the expiry maximum now (owner, 18 Dec 2026)
     max_loss, _ = risk_from_fills(legs, lot_size)
-    priced = [
-        Leg(leg.action, leg.option_type, leg.strike, leg.entry_price or 0.0, leg.lots, lot_size, leg.expiry,
-            ivs.get((leg.option_type, float(leg.strike), leg.expiry)))
-        for leg in legs
-        if leg.entry_price is not None and leg.fully_entered
-    ]  # fmt: skip
-    basis = exit_basis(priced, spot, as_of)
+    best = max_profit_loss(payoff_legs(legs, lot_size)).max_profit.value
     target = (
-        TAKE_PROFIT_SHARE * basis.profit
-        if basis.profit
+        TAKE_PROFIT_SHARE * best
+        if math.isfinite(best) and best > 0
         else profit_target(max_loss, fallback_multiple)
     )
     return round(target, 2), round(STOP_LOSS_SHARE * max_loss, 2)
@@ -311,7 +311,8 @@ def exit_reason(  # pylint: disable=too-many-arguments
     """Why an open execution should be exited now, or None to keep holding.
 
     Expiry outranks everything: past the cut-off the position is closed whatever it earns. Then the
-    stop (a loss of at least ``stop`` rupees, once ``min_hold_seconds`` have passed since ``opened_at``),
+    stop (a loss of at least ``stop`` rupees, once ``min_hold_seconds`` have passed since
+    ``opened_at``),
     then the target. Without a price (``pnl`` None) only expiry can fire.
     """
     if expiry_exit_due(now, expiry, is_holiday):

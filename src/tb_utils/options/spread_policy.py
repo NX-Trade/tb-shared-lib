@@ -73,9 +73,12 @@ class SpreadPolicy:  # pylint: disable=too-many-instance-attributes
     strike_step_preference: tuple[int, ...] = (100, 50, 10, 5)
 
     # Volatility routing for automated spreads:
-    # - Index (NIFTY): India VIX >= 16 -> 2-leg (R:R >= 1:2); < 16 -> 1:2:1 ratio (R:R >= 1:3)
+    # - Index (NIFTY): India VIX >= 14 -> 2-leg (R:R >= 1:2); < 14 -> 1:2:1 ratio (R:R >= 1:3)
+    #   (owner, 18 Dec 2026; was 16. Selector backtest: below 14 the 1:2:1 loses about half
+    #   its risk when the view is wrong, a vertical nearly all; from 14 the vertical needs the
+    #   view right less often. STRATEGIES.md §5A)
     # - Stock: ATM straddle / spot > 7% -> 2-leg (R:R >= 1:2); <= 7% -> 1:2:1 ratio (R:R >= 1:3)
-    vix_high_threshold: float = 16.0
+    vix_high_threshold: float = 14.0
     stock_high_straddle_pct: float = 7.0
     vix_high_min_reward_risk: float = 2.0
     vix_low_ratio_min_reward_risk: float = 3.0

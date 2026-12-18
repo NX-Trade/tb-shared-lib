@@ -81,7 +81,7 @@ def test_vix_low_builds_3_leg_121_ratio_spread_otm_min_rr_3():
 
 def test_vix_low_bearish_builds_3_leg_bear_put_ratio_121_otm():
     policy = SpreadPolicy(delta_tolerance=0.10)
-    res = build_vix_spread(_make_vix_chain(), "SELL", NOW, india_vix=14.0, policy=policy)
+    res = build_vix_spread(_make_vix_chain(), "SELL", NOW, india_vix=13.5, policy=policy)
     assert res.spread is not None
     assert res.spread.structure == "bear_put_ratio_121"
     assert len(res.spread.legs) == 3
@@ -120,3 +120,8 @@ def test_stock_straddle_at_or_below_7pct_uses_ratio_121_regardless_of_high_vix()
     assert res.spread.structure == "bull_call_ratio_121"
     assert len(res.spread.legs) == 3
     assert res.spread.reward_risk >= 3.0
+
+
+def test_owner_vix_split_is_14():
+    """Owner, 18 Dec 2026: 1:2:1 below India VIX 14, a 2-leg vertical from 14 (was 16)."""
+    assert SpreadPolicy().vix_high_threshold == 14.0
