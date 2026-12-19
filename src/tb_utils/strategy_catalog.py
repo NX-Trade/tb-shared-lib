@@ -203,10 +203,22 @@ CATALOG: tuple[StrategyInfo, ...] = (
         horizon="SWING",
         producer="tb-trade-engine tasks/holding_exits.py (no signals: the engine sells holdings itself)",
         schedule="Every minute 09:20-15:25 IST; targets to Telegram at 09:20",
-        rule="Sells a Demat holding (the owner's own included) with a LIMIT order at the higher of average + 10% "
-        "and average + 2x daily ATR: never below the buying price. A symbol the bot holds as an open trade is "
-        "left to that trade. One attempt a day.",
+        rule="Sells a Demat holding (the owner's own included) with a LIMIT order at the higher of average + 30% "
+        "and average + 2x daily ATR (+7% on a profit_compounding account): never below the buying price. A symbol "
+        "the bot holds as an open trade is left to that trade. One attempt a day.",
         evidence="An exit rule asked for by the owner (9 Dec 2026), not a measured edge.",
+    ),
+    StrategyInfo(
+        name="profit_compounding",
+        label="Profit compounding (delivery, sold only at +7%)",
+        status=LIVE,
+        horizon="SWING",
+        producer="tb-trade-engine execution/profit_compounding.py (no signals: an account policy)",
+        schedule="On every delivery BUY of a subscribed strategy; exits every minute 09:20-15:25 IST",
+        rule="Delivery BUYs only in companies of at least Rs 20,000 cr not already held, each 20% of the broker's "
+        "free cash (min Rs 25,000, max Rs 1,00,000; skipped below the minimum). No stop: every holding, the "
+        "owner's own included, is sold only at +7% above its average price, never at a loss.",
+        evidence="The owner's rule (20 Dec 2026), not a measured edge: capital can stay in a losing stock for years.",
     ),
     StrategyInfo(
         name="research_mover_shadow",
