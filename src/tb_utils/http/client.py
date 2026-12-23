@@ -114,6 +114,7 @@ class ExternalClient:
         breaker_config: Optional[BreakerConfig] = None,
         timeout: float = DEFAULT_TIMEOUT,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+        max_idle_seconds: Optional[float] = None,
     ) -> None:
         """
         Args:
@@ -124,6 +125,8 @@ class ExternalClient:
             breaker_config: Failure threshold and reset timeout.
             timeout: Per-request timeout in seconds.
             max_attempts: Total attempts for retryable failures.
+            max_idle_seconds: Open a new connection after this long without a call.
+                None keeps the old one, which a router may have dropped silently.
         """
         self._provider = provider
         self._redis = redis_client
@@ -131,6 +134,8 @@ class ExternalClient:
         self._breaker_config = breaker_config or BreakerConfig()
         self._timeout = timeout
         self._max_attempts = max_attempts
+        self._max_idle_seconds = max_idle_seconds
+        self._last_used = time.monotonic()
         self._http = requests.Session()
 
     # ── Public API ─────────────────────────────────────────────────────────
@@ -309,6 +314,18 @@ class ExternalClient:
 
     # ── One attempt ────────────────────────────────────────────────────────
 
+    def _drop_idle_connection(self) -> None:
+        """Start a new HTTP session when the last one sat idle too long.
+
+        A connection dropped on the way gives no error: the next request on it waits out the
+        whole timeout. Replaced, not closed, so another thread's request is left alone.
+        """
+        now = time.monotonic()
+        idle = now - self._last_used
+        self._last_used = now
+        if self._max_idle_seconds is not None and idle > self._max_idle_seconds:
+            self._http = requests.Session()
+
     def _attempt(
         self,
         method: str,
@@ -331,6 +348,7 @@ class ExternalClient:
             retry_count=attempt - 1,
             breaker_state=int(breaker.state()),
         )
+        self._drop_idle_connection()
         started = time.time()
 
         try:

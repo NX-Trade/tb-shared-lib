@@ -61,6 +61,11 @@ class Backend(Protocol):
         """One answer from ``model``; raises a typed ``ExternalApiError`` on any failure."""
 
 
+# Jobs run minutes apart. On 23 Dec 2026 every call on a connection idle for 8 minutes or more
+# hung for the full 60 s, and every call on a fresh one was answered in 1-7 s.
+MAX_IDLE_SECONDS = 30.0
+
+
 class _HttpBackend:
     """Shared wiring: one recorded, rate-limited, circuit-broken HTTP client; one attempt a call."""
 
@@ -78,6 +83,7 @@ class _HttpBackend:
             session_factory=session_factory,
             breaker_config=self.breaker,
             max_attempts=1,  # the retry is the next model
+            max_idle_seconds=MAX_IDLE_SECONDS,
         )
 
 

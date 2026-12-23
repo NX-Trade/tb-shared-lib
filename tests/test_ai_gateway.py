@@ -1,4 +1,4 @@
-# pylint: disable=unused-argument  # fakes mirror the real signatures
+# pylint: disable=unused-argument,protected-access  # fakes mirror the real signatures
 """The AI gateway: model order, failover, budget, recording, and the OpenAI request it sends."""
 
 import json
@@ -12,6 +12,7 @@ from tb_utils.ai.client import AiClient, ai_unavailable
 from tb_utils.ai.config import AiConfig, AiPurposeEnum, AiTarget, parse_prices, parse_targets
 from tb_utils.ai.schema import to_strict_json_schema
 from tb_utils.ai.transcript import Transcript, read_transcript
+from tb_utils.http.client import ExternalClient
 from tb_utils.http.errors import (
     AiBudgetExceeded,
     AiSchemaInvalid,
@@ -415,3 +416,25 @@ class TestTranscript:
         request = json.dumps({"input": [{"role": "user", "content": "U"}]})
         assert read_transcript(request, response) == Transcript(None, "U", None)
         assert read_transcript("not json", response) == Transcript()
+
+
+class TestIdleConnection:
+    """A connection left idle is dropped silently on the way: reusing it hangs until the timeout."""
+
+    @pytest.mark.parametrize("idle, replaced", [(5.0, False), (480.0, True)])
+    def test_an_idle_connection_is_not_reused(self, idle, replaced):
+        client = OpenAiBackend(MagicMock(), None)._external
+        before = client._http
+        client._last_used -= idle
+        client._drop_idle_connection()
+        assert (client._http is not before) is replaced
+        after = client._http
+        client._drop_idle_connection()  # just used: kept
+        assert client._http is after
+
+    def test_other_clients_keep_their_connection(self):
+        client = ExternalClient(ApiProviderEnum.UPSTOX, MagicMock())
+        before = client._http
+        client._last_used -= 3600
+        client._drop_idle_connection()
+        assert client._http is before
