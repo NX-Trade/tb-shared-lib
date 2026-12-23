@@ -11,6 +11,7 @@ from tb_utils.utils.enums import (
 from .account import ClientAccount
 from .account_strategy_subscription import AccountStrategySubscription
 from .agent import AgentVerdict, WeeklyAiPostmortem
+from .ai_call import AiCall, AiCallStatusEnum
 from .base import Base, PostgresUpsertMixin
 from .broker import Broker, BrokerHealthLog, ExternalApiRequest
 from .corporate_event import (
@@ -78,6 +79,8 @@ __all__ = [
     "ClientAccount",
     "AccountStrategySubscription",
     "AgentVerdict",
+    "AiCall",
+    "AiCallStatusEnum",
     "WeeklyAiPostmortem",
     "Nifty500AsOfDate",
     "Base",

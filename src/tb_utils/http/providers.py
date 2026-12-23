@@ -26,6 +26,11 @@ class ApiProviderEnum(IntEnum):
     GEMINI = 5
     ANGELONE = 6
     BREEZE = 7
+    OPENAI = 8
+
+
+# Providers of AI models: their telemetry is kept indefinitely (http/retention.py).
+AI_PROVIDERS: tuple[ApiProviderEnum, ...] = (ApiProviderEnum.GEMINI, ApiProviderEnum.OPENAI)
 
 
 class EndpointClassEnum(StrEnum):
@@ -54,6 +59,10 @@ PROVIDER_LIMITS: dict[ApiProviderEnum, dict[EndpointClassEnum, tuple[int, int]]]
     ApiProviderEnum.GEMINI: {
         # Gemini Flash paid-tier ceilings are well above this; the budget guard in GeminiClient
         # (calls and rupees per day) is the real limit. This only stops a burst.
+        EndpointClassEnum.OTHER: (4, 120),
+    },
+    ApiProviderEnum.OPENAI: {
+        # GPT-6 Luna allows thousands a minute; the AI gateway's daily budget is the real limit.
         EndpointClassEnum.OTHER: (4, 120),
     },
     ApiProviderEnum.NSE: {

@@ -149,6 +149,21 @@ class UpstreamBadResponse(ExternalApiError):
     alert = True
 
 
+class AiSchemaInvalid(UpstreamBadResponse):
+    """An AI model answered, but not what was asked for. Asking it again would not help."""
+
+    code = "AI_SCHEMA_INVALID"
+    alert = False
+
+
+class AiBudgetExceeded(ExternalApiError):
+    """The day's AI call or rupee budget is spent. Callers degrade; nothing was asked."""
+
+    code = "AI_BUDGET_EXCEEDED"
+    retryable = False
+    alert = True
+
+
 class GeminiTimeout(UpstreamTimeout):
     """Gemini did not answer in time. The verdict is skipped, never guessed."""
 
@@ -162,14 +177,14 @@ class GeminiRateLimited(RateLimited):
     code = "GEMINI_RATE_LIMITED"
 
 
-class GeminiSchemaInvalid(UpstreamBadResponse):
+class GeminiSchemaInvalid(AiSchemaInvalid):
     """A 200 whose body is not the JSON the schema demanded. Not retried: it would fail again."""
 
     code = "GEMINI_SCHEMA_INVALID"
     alert = False
 
 
-class GeminiBudgetExceeded(ExternalApiError):
+class GeminiBudgetExceeded(AiBudgetExceeded):
     """The day's call or rupee budget is spent. Callers degrade; nothing is blocked on the LLM."""
 
     code = "GEMINI_BUDGET_EXCEEDED"

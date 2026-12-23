@@ -121,6 +121,16 @@ def get_lot_size_key(symbol: str) -> str:
     return f"market_data:lot_size:{symbol.upper()}"
 
 
+def get_ai_daily_counter_key(kind: str, day: str) -> str:
+    """Per-day AI counter over all providers: ``calls`` or ``cost_inr``, ``day`` as YYYY-MM-DD."""
+    return f"ai:{kind}:{day}"
+
+
+def get_ai_alert_key(kind: str) -> str:
+    """Debounce key so an AI budget alert is sent once an hour, not once a call."""
+    return f"ai:alert:{kind}"
+
+
 def get_gemini_active_key_key() -> str:
     """Index (0 or 1) of the Gemini API key currently in use; flips on a 429."""
     return "gemini:active_key_index"

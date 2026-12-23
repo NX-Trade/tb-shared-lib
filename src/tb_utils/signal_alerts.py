@@ -1,9 +1,10 @@
 """Telegram alert for every new BUY/SELL signal (owner's request, 9 Dec 2026).
 
-Sent once per signal by tb-research-agent after the Gemini gatekeeper has answered (seconds), so the message carries
-the verdict; a signal Gemini has not answered within a few minutes is announced without one. Each line says whether
-any account trades the strategy (``account_strategy_subscription``), so a shadow signal is never mistaken for an
-order, and that for a stock the verdict is advisory (only automatic option spreads require APPROVE). Formatting is
+Sent once per signal by tb-research-agent after the AI gatekeeper has answered (seconds), so the
+message carries the verdict; a signal not answered within a few minutes is announced without one.
+Each line says whether any account trades the strategy (``account_strategy_subscription``), so a
+shadow signal is never mistaken for an order, and that for a stock the verdict is advisory (only
+automatic option spreads require APPROVE). Formatting is
 pure; :func:`notify_new_signals` never raises.
 """
 
@@ -30,8 +31,10 @@ def _px(value: Any) -> str:
 def format_signal_alert(
     signals: Sequence[dict[str, Any]], subscribers: dict[str, int]
 ) -> Optional[str]:
-    """The message for ``signals`` (dicts: symbol, strategy_name, action, entry, target, stop, timeframe, reason,
-    and optionally ``verdict``: {verdict, confidence, reasoning, degraded} or None when Gemini has not answered).
+    """The message for ``signals``.
+
+    Dicts: symbol, strategy_name, action, entry, target, stop, timeframe, reason, and optionally
+    ``verdict``: {verdict, confidence, reasoning, degraded} or None when no model has answered.
 
     ``subscribers`` maps a strategy name to the number of accounts with an enabled subscription.
     None when there is nothing to announce.
@@ -53,9 +56,11 @@ def format_signal_alert(
         action = str(s["action"]).upper()
         icon = "🟢" if action == "BUY" else "🔴"
         lines.append(
-            f"\n{icon} <b>{action} {escape_html(str(s.get('symbol') or '?'))}</b> · {escape_html(label)}"
+            f"\n{icon} <b>{action} {escape_html(str(s.get('symbol') or '?'))}</b>"
+            f" · {escape_html(label)}"
             f" · {escape_html(str(s.get('timeframe') or ''))}\n"
-            f"Entry {_px(s.get('entry'))} · Target {_px(s.get('target'))} · Stop {_px(s.get('stop'))}\n"
+            f"Entry {_px(s.get('entry'))} · Target {_px(s.get('target'))}"
+            f" · Stop {_px(s.get('stop'))}\n"
             f"<i>{escape_html(traded)}</i>"
         )
         lines.append(_verdict_line(s, traded=bool(n)))
@@ -74,16 +79,16 @@ _VERDICT_ICON = {"APPROVE": "✅", "REJECT": "❌", "WAIT": "⏸"}
 
 
 def _verdict_line(s: dict[str, Any], traded: bool) -> str:
-    """Gemini's answer, and what it changes: nothing for a stock order, everything for an automatic spread."""
+    """The AI's answer and its effect: none for a stock order, decisive for an automatic spread."""
     v = s.get("verdict")
     if not v or v.get("degraded") or not v.get("verdict"):
-        head = "🤖 Gemini: no verdict (not answered in time)"
+        head = "🤖 AI check: no verdict (not answered in time)"
         verdict = None
     else:
         verdict = str(v["verdict"]).upper()
         conf = v.get("confidence")
         pct = f" {float(conf) * 100:.0f}%" if conf is not None else ""
-        head = f"🤖 Gemini: {_VERDICT_ICON.get(verdict, '')} {verdict}{pct}"
+        head = f"🤖 AI check: {_VERDICT_ICON.get(verdict, '')} {verdict}{pct}"
         why = str(v.get("reasoning") or "").strip()
         if why:
             head += f" — {escape_html(why[:200])}"

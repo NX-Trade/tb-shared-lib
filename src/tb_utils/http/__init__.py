@@ -8,6 +8,8 @@ than reinvented (and kept per-process) by each caller.
 from tb_utils.http.breaker import BreakerConfig, BreakerState, RedisCircuitBreaker
 from tb_utils.http.client import ExternalClient
 from tb_utils.http.errors import (
+    AiBudgetExceeded,
+    AiSchemaInvalid,
     CircuitOpen,
     ExternalApiError,
     GeminiBudgetExceeded,
@@ -41,6 +43,8 @@ from tb_utils.http.retention import (
 from tb_utils.http.telemetry import CallRecord, compress_text, decompress
 
 __all__ = [
+    "AiBudgetExceeded",
+    "AiSchemaInvalid",
     "ApiProviderEnum",
     "BreakerConfig",
     "BreakerState",

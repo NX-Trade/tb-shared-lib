@@ -1,13 +1,15 @@
 """Retention policy for external API telemetry (review 13, Q4).
 
-Two classes of row, because they answer different questions:
+Three classes of row, because they answer different questions:
 
 * **Order-execution rows** (``/order``, ``/gtt``, ``/trade``) evidence what was
   sent to the exchange on our behalf. SEBI's algo-trading framework expects
   order instructions to be retained for years, and relying on the broker's own
   logs to prove our side is not a position worth defending — kept
   ``ORDER_AUDIT_RETENTION_DAYS`` (5 years).
-* **Everything else** — quotes, candles, option chains, LLM calls — is
+* **AI model calls** (``AI_PROVIDERS``) are never deleted: the AI Requests page shows what each
+  model was asked and what it answered, and verdicts are judged against outcomes months later.
+* **Everything else** — quotes, candles, option chains — is
   debugging material that stops being useful within weeks and would otherwise
   dominate the table. Kept ``DATA_RETENTION_DAYS`` (30 days), matching the
   existing ``agent_verdict`` purge.
@@ -23,7 +25,7 @@ from dataclasses import dataclass
 from sqlalchemy import and_, delete, not_, or_
 from sqlalchemy.orm import Session
 
-from tb_utils.http.providers import ORDER_AUDIT_FRAGMENTS
+from tb_utils.http.providers import AI_PROVIDERS, ORDER_AUDIT_FRAGMENTS
 from tb_utils.models.broker import ExternalApiRequest
 
 logger = logging.getLogger(__name__)
@@ -75,6 +77,7 @@ def purge_expired_telemetry(
             and_(
                 ExternalApiRequest.request_timestamp < data_cutoff,
                 not_(_order_audit_filter()),
+                ExternalApiRequest.api_provider.notin_([int(p) for p in AI_PROVIDERS]),
             )
         )
     ).rowcount

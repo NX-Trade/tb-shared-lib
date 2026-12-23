@@ -44,6 +44,9 @@ src/tb_utils/
 │   │                   calendar clock; CHEAP < 0.97 < FAIR < 1.08 < RICH (NIFTY weekly study, 4-8 days out; else `tested: false`) — pure
 │   └── templates.py    Named structures as strike-step offsets (`resolve_template`) — shared by the builder picker and the generator;
 │                       1:2:1 butterflies go through `resolve_butterfly_by_premium` (sold strike 40-50% of the first buy's premium, wing <= 30%)
+├── ai/                 The AI gateway: the ONLY way any service asks a model (see *AI gateway* below). config.py (model order,
+│                       timeout, budget, prices), backends.py (one adapter per provider), client.py (failover, daily budget,
+│                       recording in `ai_call`), schema.py (strict JSON schema for OpenAI), transcript.py (stored bodies -> text)
 ├── http/               ExternalClient (limit, break, retry, redact, store every request/response) + gemini.py: GeminiClient
 │                       (structured JSON, two API keys with 429 failover, model fallback, daily call/rupee budget)
 ├── greeks.py           Black-Scholes greeks + implied_volatility solver
@@ -108,6 +111,23 @@ Two rules:
 `exit_rules.py` now. Exit percentages must be applied to `exit_basis(...)`, never to a stored
 `max_profit` and never to the expiry maximum of a non-vertical structure (unreachable pre-expiry).
 See `tb-ai-brain/upcoming/OPTION_STRATEGY_BUILDER_AND_MARGIN_DESIGN.md` §5A.3.
+
+## AI gateway (`tb_utils.ai`)
+
+`get_ai_client(redis).generate(AiPurposeEnum.X, system, user, schema, validate=..., symbol=..., signal_id=...)` asks the models
+of `AI_MODELS` in order (default `openai:gpt-6-luna,gemini:gemini-3.8-flash`), up to `AI_TIMEOUT_SECONDS` (60) each. Any failure
+(timeout, outage, quota, wrong key, bad JSON, or `validate` raising `AiSchemaInvalid`) asks the next. Never call a provider directly.
+
+- **Switch models:** change `AI_MODELS`, or `AI_MODELS_<PURPOSE>` for one job. No code. A provider without a key is skipped.
+- **Add a provider:** a backend class with `configured` and `ask()` in `backends.py`, a line in `BACKENDS`, and an
+  `ApiProviderEnum` value in `http/providers.py` (also in `AI_PROVIDERS`). Callers do not change.
+- **Add a job:** a value in `AiPurposeEnum` (32 characters at most) and its label in tb-ui `lib/ai-requests.ts`.
+- **Every attempt is stored:** a readable row in `ai_call` (purpose, model, tokens, cost, error, `is_fallback`; attempts at one
+  question share `call_id`) and the full redacted request and response in `external_api_request`, joined on `request_id` when
+  set (history copied by the migration), else `correlation_id`. AI rows are never purged. Shown on System > AI Requests.
+- **Budget:** `AI_MAX_CALLS_PER_DAY` / `AI_DAILY_BUDGET_INR` cover all models together (default: the `GEMINI_*` limits).
+- `ai_unavailable(redis)` is true only when every usable model's circuit breaker is open.
+- Names holding "gemini" in stored data (`gemini_gatekeeper`, `require_gemini_approval`, `GEMINI_*` skip codes) are historical.
 
 ## Schema drift
 

@@ -296,7 +296,7 @@ def test_breaker_fails_open_when_redis_is_down():
 
 
 def test_gemini_breaker_open_reads_the_key_the_client_trips():
-    """The trade engine asks this before waiting for a verdict: it must read the same breaker Gemini calls trip."""
+    """Asked before waiting for a verdict: it must read the same breaker Gemini calls trip."""
     redis = FakeRedis()
     assert gemini_breaker_open(redis) is False
     breaker = RedisCircuitBreaker(redis, "GEMINI", "other", GEMINI_BREAKER)
@@ -568,6 +568,8 @@ def test_purge_uses_two_windows_and_excludes_orders_from_the_short_one():
     data_sql = str(db.execute.call_args_list[0][0][0]).replace("\n", " ")
     order_sql = str(db.execute.call_args_list[1][0][0]).replace("\n", " ")
     assert "NOT" in data_sql.upper()  # non-order rows only
+    assert "api_provider NOT IN" in data_sql  # AI calls are kept for good
+    assert "api_provider" not in order_sql.split("WHERE")[1]
     assert "NOT" not in order_sql.upper()  # order rows only
     assert result.total == 14
     db.commit.assert_called_once()
