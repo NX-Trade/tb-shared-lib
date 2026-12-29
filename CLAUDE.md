@@ -83,6 +83,8 @@ src/tb_utils/
 │                       never a `measure_only` one (shadow strategies whose backtest lost: movers, OI build-up)
 ├── signal_alerts.py    Telegram alert text for a new BUY/SELL signal with Gemini's verdict and whether any account trades it;
 │                       sent by tb-research-agent once the gatekeeper has answered (never raises)
+├── models/weekly_recap.py  `WeeklyRecap`: one row per week (facts, AI wording, DRAFT -> APPROVED -> PUBLISHED). Written by
+│                       tb-research-agent (`tasks/weekly_recap.py`), approved through tb-backend `/weekly-recaps`
 └── telegram.py         The ONLY Telegram alert path across all services (`from tb_utils import send_telegram_alert`)
 ```
 
