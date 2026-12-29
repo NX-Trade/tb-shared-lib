@@ -48,6 +48,7 @@ class AiPurposeEnum(StrEnum):
     WEEKLY_POSTMORTEM = "WEEKLY_POSTMORTEM"
     SKIP_DIAGNOSTICS = "SKIP_DIAGNOSTICS"
     TRADE_PLAN = "TRADE_PLAN"
+    WEEKLY_RECAP = "WEEKLY_RECAP"
 
 
 @dataclass(frozen=True)

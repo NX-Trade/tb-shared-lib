@@ -73,6 +73,7 @@ from .trading import (
     TradingOrder,
     TradingSignal,
 )
+from .weekly_recap import WeeklyRecap, WeeklyRecapStatusEnum
 
 __all__ = [
     "SignalCandidate",
@@ -82,6 +83,8 @@ __all__ = [
     "AiCall",
     "AiCallStatusEnum",
     "WeeklyAiPostmortem",
+    "WeeklyRecap",
+    "WeeklyRecapStatusEnum",
     "Nifty500AsOfDate",
     "Base",
     "PostgresUpsertMixin",
